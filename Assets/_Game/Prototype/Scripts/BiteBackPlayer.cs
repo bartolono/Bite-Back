@@ -1,0 +1,133 @@
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
+
+namespace BiteBack.Prototype
+{
+    public sealed class BiteBackPlayer : MonoBehaviour
+    {
+        BiteBackGame game;
+        CharacterController motor;
+        Animator animator;
+        Transform holder;
+        GameObject gun;
+        WeaponSpec weapon;
+        float nextShot, reloadLeft, invulnerableUntil, boostUntil;
+        int ammo;
+        public int Health { get; private set; } = 100;
+        public int Ammo { get { return ammo; } }
+        public int Magazine { get { return weapon == null ? 0 : weapon.magazine; } }
+        public bool Reloading { get { return reloadLeft > 0; } }
+        public float BoostRemaining { get { return Mathf.Max(0, boostUntil - Time.time); } }
+
+        public void Initialize(BiteBackGame owner)
+        {
+            game = owner;
+            motor = gameObject.AddComponent<CharacterController>();
+            motor.height = 1.7f; motor.radius = .33f;
+            motor.center = new Vector3(0, .85f, 0);
+            motor.stepOffset = .2f; motor.skinWidth = .035f;
+            animator = BiteBackVisuals.Character(transform, game.settings, game.settings.playerMaterial);
+            holder = new GameObject("Weapon Holder").transform;
+            holder.SetParent(transform, false);
+            holder.localPosition = new Vector3(.28f, .85f, .4f);
+        }
+        public void ResetPlayer(WeaponSpec selected)
+        {
+            motor.enabled = false;
+            transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+            motor.enabled = true;
+            Health = 100; boostUntil = 0; invulnerableUntil = 0; nextShot = 0; reloadLeft = 0;
+            weapon = selected; ammo = weapon.magazine;
+            if (gun != null) { gun.SetActive(false); Destroy(gun); }
+            gun = BiteBackVisuals.Model(weapon.model, holder, game.settings.weaponMaterial, .32f, .85f, .85f);
+            if (gun == null)
+                gun = BiteBackVisuals.Primitive("Blaster placeholder", PrimitiveType.Cube, holder,
+                    Vector3.zero, new Vector3(.18f, .18f, .65f), game.settings.weaponMaterial);
+            else gun.transform.localRotation = Quaternion.Euler(game.settings.weaponRotation);
+            SetAnimation(0);
+        }
+        public void SetAnimation(float speed)
+        {
+            if (animator != null && animator.runtimeAnimatorController != null) animator.SetFloat("Speed", speed);
+        }
+        void Update()
+        {
+            if (game == null || !game.IsPlaying) return;
+            Vector2 move = game.UI.MoveStick.Value;
+            var keyboard = Keyboard.current;
+            if (keyboard != null)
+            {
+                move.x += (keyboard.dKey.isPressed ? 1 : 0) - (keyboard.aKey.isPressed ? 1 : 0);
+                move.y += (keyboard.wKey.isPressed ? 1 : 0) - (keyboard.sKey.isPressed ? 1 : 0);
+                if (keyboard.rKey.wasPressedThisFrame) Reload();
+                if (keyboard.gKey.wasPressedThisFrame) game.ThrowGrenade();
+            }
+            move = Vector2.ClampMagnitude(move, 1);
+            Vector3 right = game.sceneCamera.transform.right;
+            right.y = 0; right.Normalize();
+            Vector3 forward = game.sceneCamera.transform.forward;
+            forward.y = 0; forward.Normalize();
+            Vector3 movement = right * move.x + forward * move.y;
+            motor.Move((movement * game.settings.playerSpeed + Vector3.down * 10) * Time.deltaTime);
+            SetAnimation(move.magnitude);
+
+            Vector2 stick = game.UI.AimStick.Value;
+            bool firing = stick.sqrMagnitude > .04f;
+            Vector3 aim = transform.forward;
+            if (firing) aim = (right * stick.x + forward * stick.y).normalized;
+            else if (!Application.isMobilePlatform && Mouse.current != null)
+            {
+                Ray ray = game.sceneCamera.ScreenPointToRay(Mouse.current.position.ReadValue());
+                float distance;
+                if (new Plane(Vector3.up, transform.position + Vector3.up * .9f).Raycast(ray, out distance))
+                {
+                    Vector3 delta = ray.GetPoint(distance) - (transform.position + Vector3.up * .9f);
+                    if (delta.sqrMagnitude > .04f) aim = delta.normalized;
+                }
+                firing = Mouse.current.leftButton.isPressed &&
+                    (EventSystem.current == null || !EventSystem.current.IsPointerOverGameObject());
+            }
+            if (keyboard != null && keyboard.spaceKey.isPressed) firing = true;
+            if (aim.sqrMagnitude > .01f) transform.rotation = Quaternion.LookRotation(aim, Vector3.up);
+            if (reloadLeft > 0)
+            {
+                reloadLeft -= Time.deltaTime;
+                if (reloadLeft <= 0) ammo = weapon.magazine;
+            }
+            if (firing && reloadLeft <= 0 && Time.time >= nextShot) Shoot();
+        }
+        void Shoot()
+        {
+            if (ammo <= 0) { Reload(); return; }
+            ammo--;
+            nextShot = Time.time + 1 / Mathf.Max(.1f, weapon.shotsPerSecond);
+            Vector3 origin = transform.position + Vector3.up * .9f;
+            for (int i = 0; i < weapon.pellets; i++)
+            {
+                Vector3 direction = Quaternion.Euler(0, Random.Range(-weapon.spread, weapon.spread), 0) * transform.forward;
+                Vector3 end = origin + direction * 32;
+                RaycastHit hit;
+                if (Physics.Raycast(origin, direction, out hit, 32, ~0, QueryTriggerInteraction.Ignore))
+                {
+                    end = hit.point;
+                    var zombie = hit.collider.GetComponentInParent<BiteBackZombie>();
+                    if (zombie != null) zombie.Damage(weapon.damage * (BoostRemaining > 0 ? 1.5f : 1));
+                }
+                game.Trace(origin + direction * .45f, end);
+            }
+        }
+        public void Reload()
+        { if (game.IsPlaying && reloadLeft <= 0 && ammo < weapon.magazine) reloadLeft = weapon.reloadSeconds; }
+        public void TakeDamage(int amount)
+        {
+            if (!game.IsPlaying || Time.time < invulnerableUntil || Health <= 0) return;
+            Health = Mathf.Max(0, Health - amount);
+            invulnerableUntil = Time.time + .45f;
+            game.UI.FlashDamage();
+            if (Health == 0) game.EndRun();
+        }
+        public void Heal() { Health = Mathf.Min(100, Health + 30); }
+        public void Boost() { boostUntil = Time.time + 10; }
+    }
+}

@@ -1,0 +1,304 @@
+using System;
+using System.Collections;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace BiteBack.Prototype
+{
+    public enum PrototypeState { Menu, Playing, Paused, Results }
+
+    public sealed class BiteBackGame : MonoBehaviour
+    {
+        public BiteBackSettings settings;
+        public Camera sceneCamera;
+        public PrototypeState State { get; private set; }
+        public bool IsPlaying { get { return State == PrototypeState.Playing; } }
+        public BiteBackPlayer Player { get; private set; }
+        public BiteBackWorld World { get; private set; }
+        public BiteBackUI UI { get; private set; }
+        public RunScore Score { get; private set; } = new RunScore();
+        public LocalProfile Profile { get; private set; }
+        public int Grenades { get; private set; }
+        public int LastReward { get; private set; }
+        public int Seed { get; private set; }
+        const string SaveKey = "BiteBack.Prototype.Profile.v1";
+        BiteBackZombie[] enemies;
+        LineRenderer[] tracers;
+        float[] tracerUntil;
+        Pickup[] pickups;
+        Transform actors, effects;
+        int traceIndex, previousSleep;
+        float nextSpawn;
+        bool initialized;
+
+        sealed class Pickup
+        {
+            public GameObject view;
+            public Vector3 position;
+            public int kind;
+            public bool active;
+        }
+
+        void Start()
+        {
+            if (settings == null || settings.weapons == null || settings.weapons.Length != 3)
+            { Debug.LogError("Bite Back: przypisz asset PrototypeSettings do pola Settings.", this); enabled = false; return; }
+            for (int i = 0; i < 3; i++)
+                if (settings.weapons[i] == null)
+                { Debug.LogError("Bite Back: brakuje definicji broni nr " + i, this); enabled = false; return; }
+            Application.targetFrameRate = 60;
+            previousSleep = Screen.sleepTimeout;
+            Screen.sleepTimeout = SleepTimeout.NeverSleep;
+            Time.timeScale = 1;
+            try { Profile = JsonUtility.FromJson<LocalProfile>(PlayerPrefs.GetString(SaveKey, "")); }
+            catch (Exception) { Profile = null; }
+            if (Profile == null) Profile = new LocalProfile();
+            Profile.Sanitize();
+            if (sceneCamera == null) sceneCamera = Camera.main;
+            if (sceneCamera == null)
+            {
+                var cameraObject = new GameObject("Main Camera", typeof(Camera), typeof(AudioListener));
+                cameraObject.tag = "MainCamera";
+                sceneCamera = cameraObject.GetComponent<Camera>();
+            }
+            sceneCamera.orthographic = true;
+            sceneCamera.orthographicSize = settings.cameraSize;
+            sceneCamera.nearClipPlane = .1f; sceneCamera.farClipPlane = 150;
+            sceneCamera.transform.rotation = Quaternion.Euler(35.264f, 45, 0);
+            sceneCamera.clearFlags = CameraClearFlags.SolidColor;
+            sceneCamera.backgroundColor = new Color(.09f, .12f, .15f);
+            actors = new GameObject("Actors").transform; actors.SetParent(transform);
+            effects = new GameObject("Temporary Effects").transform; effects.SetParent(transform);
+            Player = new GameObject("Player").AddComponent<BiteBackPlayer>();
+            Player.transform.SetParent(actors);
+            Player.Initialize(this);
+            Player.ResetPlayer(settings.weapons[Profile.selected]);
+            enemies = new BiteBackZombie[Mathf.Clamp(settings.maxZombies, 1, 40)];
+            for (int i = 0; i < enemies.Length; i++)
+            {
+                enemies[i] = new GameObject("Zombie " + i).AddComponent<BiteBackZombie>();
+                enemies[i].transform.SetParent(actors);
+                enemies[i].Initialize(this);
+            }
+            tracers = new LineRenderer[64]; tracerUntil = new float[64];
+            for (int i = 0; i < tracers.Length; i++)
+            {
+                var line = new GameObject("Tracer " + i).AddComponent<LineRenderer>();
+                line.transform.SetParent(transform);
+                line.positionCount = 2; line.startWidth = .055f; line.endWidth = .025f;
+                line.sharedMaterial = settings.tracerMaterial;
+                line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                line.enabled = false; tracers[i] = line;
+            }
+            pickups = new Pickup[18];
+            for (int i = 0; i < pickups.Length; i++)
+            {
+                var view = BiteBackVisuals.Primitive("Pickup " + i, PrimitiveType.Cube, transform,
+                    Vector3.zero, Vector3.one * .6f, settings.healMaterial);
+                view.SetActive(false);
+                pickups[i] = new Pickup { view = view };
+            }
+            UI = new GameObject("Prototype UI").AddComponent<BiteBackUI>();
+            UI.transform.SetParent(transform);
+            UI.Initialize(this);
+            RebuildWorld();
+            State = PrototypeState.Menu;
+            UI.ShowMenu();
+            PositionCamera(true);
+            initialized = true;
+        }
+
+        void RebuildWorld()
+        {
+            if (World != null) { World.gameObject.SetActive(false); Destroy(World.gameObject); }
+            Seed = settings.fixedSeed != 0 ? settings.fixedSeed : UnityEngine.Random.Range(1, int.MaxValue);
+            World = new GameObject("Generated City").AddComponent<BiteBackWorld>();
+            World.transform.SetParent(transform);
+            World.Generate(Seed, settings);
+        }
+        public void BeginRun()
+        {
+            if (!initialized) return;
+            ClearEffects();
+            foreach (var enemy in enemies) enemy.Despawn();
+            foreach (var p in pickups) { p.active = false; p.view.SetActive(false); }
+            RebuildWorld();
+            Score = new RunScore(); LastReward = 0;
+            Grenades = 2; nextSpawn = 2;
+            Player.ResetPlayer(settings.weapons[Profile.selected]);
+            World.UpdateTarget(Player.transform.position);
+            for (int i = 0; i < 12; i++)
+            {
+                Vector3 point;
+                if (World.RandomFree(Vector3.zero, 4, i < 4 ? 15 : 48, null, out point)) AddPickup(point, i % 3);
+            }
+            Time.timeScale = 1;
+            State = PrototypeState.Playing;
+            UI.ShowRun();
+            PositionCamera(true);
+            Physics.SyncTransforms();
+        }
+        void Update()
+        {
+            if (!initialized) return;
+            if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
+            {
+                if (IsPlaying) PauseRun();
+                else if (State == PrototypeState.Paused) ResumeRun();
+            }
+            for (int i = 0; i < tracers.Length; i++)
+                if (tracers[i].enabled && Time.time >= tracerUntil[i]) tracers[i].enabled = false;
+            if (!IsPlaying) return;
+            Vector3 position = Player.transform.position;
+            Score.Advance(Time.deltaTime, new Vector2(position.x, position.z).magnitude);
+            World.UpdateTarget(position);
+            int pressure = Mathf.Min(15, 1 + (int)Score.Seconds / 25 + (int)Score.MaxDistance / 25);
+            if (Score.Seconds >= nextSpawn)
+            {
+                nextSpawn = (float)Score.Seconds + Mathf.Max(.4f, 1.25f - pressure * .07f);
+                foreach (var enemy in enemies)
+                {
+                    if (enemy.gameObject.activeSelf) continue;
+                    Vector3 point;
+                    if (World.RandomFree(position, 16, 35, sceneCamera, out point)) enemy.Spawn(point, pressure);
+                    break;
+                }
+            }
+            foreach (var pickup in pickups)
+            {
+                if (!pickup.active) continue;
+                pickup.view.transform.position = pickup.position + Vector3.up * (.65f + Mathf.Sin(Time.time * 3) * .12f);
+                pickup.view.transform.Rotate(Vector3.up, 70 * Time.deltaTime, Space.World);
+                if ((position - pickup.position).sqrMagnitude > 1.15f * 1.15f) continue;
+                if (pickup.kind == 0 && Player.Health >= 100) continue;
+                if (pickup.kind == 2 && Grenades >= 3) continue;
+                pickup.active = false; pickup.view.SetActive(false);
+                if (pickup.kind == 0) { Player.Heal(); UI.Notice("Apteczka +30 HP"); }
+                else if (pickup.kind == 1) { Player.Boost(); UI.Notice("Obrazenia x1.5 przez 10 sekund"); }
+                else { Grenades++; UI.Notice("Granat +1"); }
+            }
+        }
+        void LateUpdate() { if (initialized) PositionCamera(false); }
+        void PositionCamera(bool instant)
+        {
+            Vector3 destination = Player.transform.position + Vector3.up * .8f - sceneCamera.transform.forward * 32;
+            sceneCamera.transform.position = instant ? destination : Vector3.Lerp(sceneCamera.transform.position, destination, 1 - Mathf.Exp(-10 * Time.unscaledDeltaTime));
+        }
+        public void ZombieKilled(Vector3 position)
+        {
+            if (!IsPlaying) return;
+            Score.RegisterKill();
+            if (UnityEngine.Random.value < .16f) AddPickup(new Vector3(position.x, 0, position.z), UnityEngine.Random.Range(0, 3));
+        }
+        void AddPickup(Vector3 point, int kind)
+        {
+            foreach (var p in pickups)
+                if (p.active && (p.position - point).sqrMagnitude < 2) return;
+            foreach (var p in pickups)
+            {
+                if (p.active) continue;
+                p.position = point; p.kind = kind; p.active = true;
+                p.view.GetComponent<Renderer>().sharedMaterial = kind == 0 ? settings.healMaterial : kind == 1 ? settings.boostMaterial : settings.grenadeMaterial;
+                p.view.transform.position = point + Vector3.up * .65f;
+                p.view.SetActive(true);
+                return;
+            }
+        }
+        public void Trace(Vector3 from, Vector3 to)
+        {
+            traceIndex = (traceIndex + 1) % tracers.Length;
+            tracers[traceIndex].SetPosition(0, from); tracers[traceIndex].SetPosition(1, to);
+            tracerUntil[traceIndex] = Time.time + .065f; tracers[traceIndex].enabled = true;
+        }
+        public void ThrowGrenade()
+        {
+            if (!IsPlaying || Grenades <= 0) return;
+            Grenades--;
+            Vector3 start = Player.transform.position + Vector3.up;
+            Vector3 target = Player.transform.position + Player.transform.forward * 6;
+            RaycastHit hit;
+            if (Physics.Raycast(start, Player.transform.forward, out hit, 6, ~0, QueryTriggerInteraction.Ignore))
+                target = start + Player.transform.forward * Mathf.Max(.3f, hit.distance - .4f);
+            target.y = .15f;
+            StartCoroutine(GrenadeFlight(start, target));
+        }
+        IEnumerator GrenadeFlight(Vector3 start, Vector3 target)
+        {
+            var view = BiteBackVisuals.Primitive("Grenade", PrimitiveType.Sphere, effects,
+                Vector3.zero, Vector3.one * .25f, settings.grenadeMaterial);
+            for (float t = 0; t < 1; t += Time.deltaTime / .6f)
+            {
+                view.transform.position = Vector3.Lerp(start, target, t) + Vector3.up * Mathf.Sin(t * Mathf.PI) * 2;
+                yield return null;
+            }
+            view.SetActive(false); Destroy(view);
+            foreach (var enemy in enemies)
+            {
+                if (!enemy.gameObject.activeSelf || (enemy.transform.position - target).sqrMagnitude > 25) continue;
+                Vector3 center = target + Vector3.up * .8f;
+                Vector3 end = enemy.transform.position + Vector3.up * .8f;
+                RaycastHit hit;
+                if (!Physics.Linecast(center, end, out hit, ~0, QueryTriggerInteraction.Ignore) || hit.collider.GetComponentInParent<BiteBackZombie>() == enemy)
+                    enemy.Damage(130);
+            }
+            var blast = BiteBackVisuals.Primitive("Blast", PrimitiveType.Sphere, effects,
+                target, new Vector3(10, .08f, 10), settings.grenadeMaterial);
+            yield return new WaitForSeconds(.15f);
+            Destroy(blast);
+        }
+        public void EndRun()
+        {
+            if (!IsPlaying) return;
+            int reward;
+            if (!Score.Complete(out reward)) return;
+            LastReward = reward;
+            Profile.money += reward;
+            Profile.bestScore = Math.Max(Profile.bestScore, Score.Total);
+            SaveProfile();
+            State = PrototypeState.Results;
+            ClearEffects(); Player.SetAnimation(0);
+            Time.timeScale = 0;
+            UI.ShowResults();
+        }
+        public void PauseRun()
+        {
+            if (!IsPlaying) return;
+            State = PrototypeState.Paused; Time.timeScale = 0; UI.ShowPause(); SaveProfile();
+        }
+        public void ResumeRun()
+        {
+            if (State != PrototypeState.Paused) return;
+            Time.timeScale = 1; State = PrototypeState.Playing; UI.ShowRun();
+        }
+        public void ReturnToMenu()
+        {
+            State = PrototypeState.Menu; Time.timeScale = 1;
+            ClearEffects();
+            foreach (var enemy in enemies) enemy.Despawn();
+            Player.SetAnimation(0); UI.ShowMenu();
+        }
+        public void SelectWeapon(int index)
+        {
+            if (State != PrototypeState.Menu || index < 0 || index >= 3) return;
+            if (Profile.Buy(index, settings.weapons[index].price))
+            { SaveProfile(); Player.ResetPlayer(settings.weapons[index]); UI.RefreshMenu(); PositionCamera(true); }
+            else UI.MenuMessage("Za malo dolarow. Zdobadz punkty w kolejnej rundzie.");
+        }
+        public void SaveProfile()
+        { if (Profile != null) { PlayerPrefs.SetString(SaveKey, JsonUtility.ToJson(Profile)); PlayerPrefs.Save(); } }
+        void ClearEffects()
+        {
+            StopAllCoroutines();
+            foreach (Transform child in effects) { child.gameObject.SetActive(false); Destroy(child.gameObject); }
+            foreach (var line in tracers) line.enabled = false;
+            if (UI != null) UI.ResetSticks();
+        }
+        void OnApplicationPause(bool paused) { if (initialized && paused) { PauseRun(); SaveProfile(); } }
+        void OnApplicationFocus(bool focus) { if (initialized && !focus) PauseRun(); }
+        void OnDestroy()
+        {
+            Time.timeScale = 1;
+            if (initialized) { Screen.sleepTimeout = previousSleep; SaveProfile(); }
+        }
+    }
+}

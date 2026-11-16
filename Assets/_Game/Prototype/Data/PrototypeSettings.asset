@@ -1,0 +1,82 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1fa3a6fdf70a9d444958ec14a58e07e3, type: 3}
+  m_Name: PrototypeSettings
+  m_EditorClassIdentifier: Assembly-CSharp::BiteBack.Prototype.BiteBackSettings
+  characterModel: {fileID: 919132149155446097, guid: e8ef1c7cd23dcaf449b4837768e0b0e8, type: 3}
+  characterAvatar: {fileID: 9000000, guid: e8ef1c7cd23dcaf449b4837768e0b0e8, type: 3}
+  characterAnimator: {fileID: 9100000, guid: eae8dd8c682f3f548886737e9c1ad3da, type: 2}
+  playerMaterial: {fileID: 2100000, guid: c5e648130e75dc64e9a618d3fa68fd43, type: 2}
+  zombieMaterial: {fileID: 2100000, guid: dd0ae941e643a0544bb1858db9391806, type: 2}
+  characterYaw: 0
+  buildings:
+  - model: {fileID: 919132149155446097, guid: 26ad2eb1fc5b31341a748bdcd268f336, type: 3}
+    material: {fileID: 2100000, guid: b4470ac32f712384091b7b863e43f669, type: 2}
+  - model: {fileID: 919132149155446097, guid: 15a6f8d205ff97544a191414e737c0cc, type: 3}
+    material: {fileID: 2100000, guid: b4470ac32f712384091b7b863e43f669, type: 2}
+  - model: {fileID: 919132149155446097, guid: f41062b248ead784ebcb2d4ecaa78c78, type: 3}
+    material: {fileID: 2100000, guid: b4470ac32f712384091b7b863e43f669, type: 2}
+  - model: {fileID: 919132149155446097, guid: c38ea40f9881940449d2e43d3c204d47, type: 3}
+    material: {fileID: 2100000, guid: b4470ac32f712384091b7b863e43f669, type: 2}
+  - model: {fileID: 919132149155446097, guid: c97b6cae6fea10949958a824c72368f5, type: 3}
+    material: {fileID: 2100000, guid: 0792873a8868155459bd288be39ed54a, type: 2}
+  - model: {fileID: 919132149155446097, guid: c6dff56190a8f254aab24a8970dd76e7, type: 3}
+    material: {fileID: 2100000, guid: 0792873a8868155459bd288be39ed54a, type: 2}
+  - model: {fileID: 919132149155446097, guid: 44f1e2ae8102cd6409bf7a21ad5c8e37, type: 3}
+    material: {fileID: 2100000, guid: c2055bedc137c3a42a83c2fcc08c5cd6, type: 2}
+  - model: {fileID: 919132149155446097, guid: c9e708d9a6a5c4d41a6a56fbfdae25f6, type: 3}
+    material: {fileID: 2100000, guid: c2055bedc137c3a42a83c2fcc08c5cd6, type: 2}
+  groundMaterial: {fileID: 2100000, guid: fc1c8083012ba04499fcc174dfb3d86d, type: 2}
+  wallMaterial: {fileID: 2100000, guid: e4f3d5e23fb91074f8d121e45f1af44f, type: 2}
+  roadStraight: {fileID: 919132149155446097, guid: 0b917e7c9d957f24cbcb22e14322ca7c, type: 3}
+  roadCrossroad: {fileID: 919132149155446097, guid: bc3fa683cf92e434a8f2e11fdcf891f7, type: 3}
+  roadEnd: {fileID: 919132149155446097, guid: b90924eedb04ec74981ff2696f5c8c3a, type: 3}
+  roadMaterial: {fileID: 2100000, guid: 1dfb6d2bd80cb4d48932ae7716ffbcd7, type: 2}
+  pavementMaterial: {fileID: 2100000, guid: 6e134bc97812c7d41bf68d814c63a8cd, type: 2}
+  weapons:
+  - title: Blaster
+    model: {fileID: 919132149155446097, guid: d5f6514c2809be54ead147433b0221bd, type: 3}
+    damage: 28
+    shotsPerSecond: 4
+    pellets: 1
+    spread: 1.5
+    magazine: 12
+    reloadSeconds: 1.2
+    price: 0
+  - title: Strzelba
+    model: {fileID: 919132149155446097, guid: aa1def99c8277a540bb296d4081c2fac, type: 3}
+    damage: 16
+    shotsPerSecond: 1.3
+    pellets: 7
+    spread: 12
+    magazine: 6
+    reloadSeconds: 1.8
+    price: 5
+  - title: Automat
+    model: {fileID: 919132149155446097, guid: 1ee8d936127ea1b4baab5ba9bea87719, type: 3}
+    damage: 19
+    shotsPerSecond: 9
+    pellets: 1
+    spread: 3.5
+    magazine: 30
+    reloadSeconds: 1.6
+    price: 15
+  weaponMaterial: {fileID: 2100000, guid: bfdb1b679fa8ed946a8faae22c9cd255, type: 2}
+  weaponRotation: {x: 0, y: 0, z: 0}
+  tracerMaterial: {fileID: 2100000, guid: 7f9cf6021560eb643a4c36f7b9d2e8c4, type: 2}
+  healMaterial: {fileID: 2100000, guid: 9f360c3c53a84d84bb06e9c8aab5c719, type: 2}
+  boostMaterial: {fileID: 2100000, guid: 97c05b4f68cab704f83b5c30e0d62e1f, type: 2}
+  grenadeMaterial: {fileID: 2100000, guid: 51dbeb0f61a03f344a6d4c5b397e139b, type: 2}
+  playerSpeed: 6
+  maxZombies: 28
+  cameraSize: 11
+  fixedSeed: 0
