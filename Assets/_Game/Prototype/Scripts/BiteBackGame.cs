@@ -16,6 +16,9 @@ namespace BiteBack.Prototype
         public BiteBackPlayer Player { get; private set; }
         public BiteBackWorld World { get; private set; }
         public BiteBackUI UI { get; private set; }
+        public BiteBackAds Ads { get; private set; }
+        public BiteBackPreferences Preferences { get; private set; }
+        public bool IsTransitioning { get; private set; }
         public RunScore Score { get; private set; } = new RunScore();
         public LocalProfile Profile { get; private set; }
         public int Grenades { get; private set; }
@@ -30,6 +33,10 @@ namespace BiteBack.Prototype
         int traceIndex, previousSleep;
         float nextSpawn;
         bool initialized;
+        string currentRunId;
+
+        public bool RewardBonusClaimed
+        { get { return Profile != null && Profile.lastRunId == currentRunId && Profile.lastRunBonusClaimed; } }
 
         sealed class Pickup
         {
@@ -46,7 +53,8 @@ namespace BiteBack.Prototype
             for (int i = 0; i < 3; i++)
                 if (settings.weapons[i] == null)
                 { Debug.LogError("Bite Back: brakuje definicji broni nr " + i, this); enabled = false; return; }
-            Application.targetFrameRate = 60;
+            Preferences = new BiteBackPreferences();
+            Preferences.Load();
             previousSleep = Screen.sleepTimeout;
             Screen.sleepTimeout = SleepTimeout.NeverSleep;
             Time.timeScale = 1;
@@ -98,7 +106,9 @@ namespace BiteBack.Prototype
                 view.SetActive(false);
                 pickups[i] = new Pickup { view = view };
             }
-            UI = new GameObject("Prototype UI").AddComponent<BiteBackUI>();
+            Ads = new GameObject("Unity Ads").AddComponent<BiteBackAds>();
+            Ads.transform.SetParent(transform, false);
+            UI = new GameObject("Bite Back UI").AddComponent<BiteBackUI>();
             UI.transform.SetParent(transform);
             UI.Initialize(this);
             RebuildWorld();
@@ -106,6 +116,7 @@ namespace BiteBack.Prototype
             UI.ShowMenu();
             PositionCamera(true);
             initialized = true;
+            Ads.Initialize();
         }
 
         void RebuildWorld()
@@ -118,7 +129,8 @@ namespace BiteBack.Prototype
         }
         public void BeginRun()
         {
-            if (!initialized) return;
+            if (!initialized || IsTransitioning || Ads.IsShowing || IsPlaying) return;
+            currentRunId = Guid.NewGuid().ToString("N");
             ClearEffects();
             foreach (var enemy in enemies) enemy.Despawn();
             foreach (var p in pickups) { p.active = false; p.view.SetActive(false); }
@@ -142,10 +154,7 @@ namespace BiteBack.Prototype
         {
             if (!initialized) return;
             if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
-            {
-                if (IsPlaying) PauseRun();
-                else if (State == PrototypeState.Paused) ResumeRun();
-            }
+                UI.GoBack();
             for (int i = 0; i < tracers.Length; i++)
                 if (tracers[i].enabled && Time.time >= tracerUntil[i]) tracers[i].enabled = false;
             if (!IsPlaying) return;
@@ -252,8 +261,8 @@ namespace BiteBack.Prototype
             int reward;
             if (!Score.Complete(out reward)) return;
             LastReward = reward;
-            Profile.money += reward;
-            Profile.bestScore = Math.Max(Profile.bestScore, Score.Total);
+            Profile.RecordRun(currentRunId, reward, Score.Total);
+            Ads.RecordCompletedRun();
             SaveProfile();
             State = PrototypeState.Results;
             ClearEffects(); Player.SetAnimation(0);
@@ -267,15 +276,52 @@ namespace BiteBack.Prototype
         }
         public void ResumeRun()
         {
-            if (State != PrototypeState.Paused) return;
+            if (State != PrototypeState.Paused || Ads.IsShowing || IsTransitioning) return;
             Time.timeScale = 1; State = PrototypeState.Playing; UI.ShowRun();
         }
         public void ReturnToMenu()
         {
+            if (Ads.IsShowing || IsTransitioning) return;
             State = PrototypeState.Menu; Time.timeScale = 1;
             ClearEffects();
             foreach (var enemy in enemies) enemy.Despawn();
             Player.SetAnimation(0); UI.ShowMenu();
+        }
+
+        public void WatchRewardAd()
+        {
+            if (State != PrototypeState.Results || IsTransitioning || Ads.IsShowing ||
+                LastReward <= 0 || RewardBonusClaimed) return;
+            string receipt = currentRunId;
+            if (!Ads.TryShowRewarded(result =>
+            {
+                if (this == null) return;
+                int bonus;
+                if (result == BiteBackAdResult.Completed && Profile.TryClaimRunBonus(receipt, out bonus))
+                {
+                    SaveProfile();
+                    UI.ResultMessage("Odebrano bonus: +" + bonus + " $. Zapisano w portfelu.");
+                }
+                else if (result == BiteBackAdResult.Skipped)
+                    UI.ResultMessage("Reklama przerwana. Podstawowa nagroda pozostaje w portfelu.");
+                else if (result == BiteBackAdResult.Failed)
+                    UI.ResultMessage("Nie udało się wyświetlić reklamy. Możesz spróbować ponownie.");
+                UI.RefreshResults();
+            })) UI.ResultMessage(Ads.Status);
+        }
+
+        // Called only from results: never display an interstitial at startup or in gameplay.
+        public void LeaveResults(bool playAgain)
+        {
+            if (State != PrototypeState.Results || IsTransitioning || Ads.IsShowing) return;
+            IsTransitioning = true;
+            Action leave = () =>
+            {
+                if (this == null) return;
+                IsTransitioning = false;
+                if (playAgain) BeginRun(); else ReturnToMenu();
+            };
+            if (!Ads.TryShowInterstitial(result => leave())) leave();
         }
         public void SelectWeapon(int index)
         {
@@ -285,7 +331,10 @@ namespace BiteBack.Prototype
             else UI.MenuMessage("Za malo dolarow. Zdobadz punkty w kolejnej rundzie.");
         }
         public void SaveProfile()
-        { if (Profile != null) { PlayerPrefs.SetString(SaveKey, JsonUtility.ToJson(Profile)); PlayerPrefs.Save(); } }
+        {
+            if (Profile != null) PlayerPrefs.SetString(SaveKey, JsonUtility.ToJson(Profile));
+            PlayerPrefs.Save();
+        }
         void ClearEffects()
         {
             StopAllCoroutines();

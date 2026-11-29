@@ -1,8 +1,10 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem.UI;
+using UIButton = UnityEngine.UI.Button;
 
 namespace BiteBack.Prototype
 {
@@ -11,18 +13,31 @@ namespace BiteBack.Prototype
         BiteBackGame game;
         Font font;
         RectTransform safe;
-        GameObject menu, results, pause, hud;
-        Text stats, ammo, notice, menuMoney, menuHint, resultText;
-        Text[] weaponLabels = new Text[3];
+        GameObject menu, armory, options, help, results, pause, hud, confirmation, adBlocker;
+        GameObject activeScreen, optionsReturn;
+        readonly List<GameObject> screens = new List<GameObject>();
+        readonly List<RectTransform> cards = new List<RectTransform>();
+        Text stats, ammo, notice, menuMoney, bestScore, equipped, armoryMoney, armoryHint;
+        Text resultScore, resultStats, resultReward, resultWallet, resultStatus, confirmationText, volumeText;
+        readonly UIButton[] weaponButtons = new UIButton[3];
+        readonly Image[] weaponStripes = new Image[3];
+        UIButton rewardButton, fps30, fps60;
         Image damageFlash;
+        Slider volumeSlider;
         Sprite circle;
+        Action confirmed;
+        string resultMessage = "";
         float nextRefresh, noticeUntil;
         Rect lastSafe;
         int lastWidth, lastHeight;
         public BiteBackStick MoveStick { get; private set; }
         public BiteBackStick AimStick { get; private set; }
-        static readonly Color Ink = new Color(.06f, .09f, .13f, .98f);
-        static readonly Color Accent = new Color(.08f, .55f, .53f, 1);
+        static readonly Color Ink = new Color(.045f, .075f, .09f, .98f);
+        static readonly Color Surface = new Color(.09f, .13f, .15f, 1);
+        static readonly Color Accent = new Color(.15f, .77f, .65f, 1);
+        static readonly Color Gold = new Color(1, .73f, .26f, 1);
+        static readonly Color Muted = new Color(.65f, .73f, .76f, 1);
+        static readonly Color Danger = new Color(.69f, .22f, .22f, 1);
 
         public void Initialize(BiteBackGame owner)
         {
@@ -30,63 +45,300 @@ namespace BiteBack.Prototype
             font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             var canvasObject = new GameObject("Canvas", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
             canvasObject.transform.SetParent(transform, false);
-            var canvas = canvasObject.GetComponent<Canvas>(); canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvasObject.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
             var scaler = canvasObject.GetComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1600, 900); scaler.matchWidthOrHeight = .5f;
+            scaler.referenceResolution = new Vector2(1600, 900);
+            scaler.matchWidthOrHeight = .5f;
             safe = Full("Safe Area", canvasObject.transform);
             if (EventSystem.current == null)
             {
                 var es = new GameObject("EventSystem", typeof(EventSystem));
-                es.transform.SetParent(transform);
+                es.transform.SetParent(transform, false);
                 es.AddComponent<InputSystemUIInputModule>().AssignDefaultActions();
             }
             circle = MakeCircle();
+            BuildHud();
+            BuildMenu();
+            BuildArmory();
+            BuildOptions();
+            BuildHelp();
+            BuildPause();
+            BuildResults();
+            BuildConfirmation();
+            adBlocker = Overlay("Ad input blocker", .92f);
+            var waiting = Label("Ad status", adBlocker.transform, Vector2.one * .5f, Vector2.zero,
+                new Vector2(800, 90), 30, TextAnchor.MiddleCenter);
+            waiting.text = "Trwa reklama…";
+            adBlocker.SetActive(false);
+            ApplySafeArea();
+        }
+
+        void BuildHud()
+        {
             hud = Full("HUD", safe).gameObject;
-            var bar = Box("Top Bar", hud.transform, new Vector2(.5f, 1), Vector2.zero, new Vector2(1600, 85), new Color(.03f, .05f, .08f, .8f));
-            bar.rectTransform.pivot = new Vector2(.5f, 1); bar.raycastTarget = false;
-            stats = Label("Stats", hud.transform, new Vector2(0, 1), new Vector2(25, -28), new Vector2(1150, 45), 27, TextAnchor.MiddleLeft);
-            stats.rectTransform.pivot = new Vector2(0, .5f);
-            ammo = Label("Ammo", hud.transform, new Vector2(0, 1), new Vector2(25, -72), new Vector2(1200, 35), 22, TextAnchor.MiddleLeft);
-            ammo.rectTransform.pivot = new Vector2(0, .5f);
-            Button("Pauza", hud.transform, new Vector2(1, 1), new Vector2(-85, -42), new Vector2(125, 55), game.PauseRun);
+            var bar = Box("Top Bar", hud.transform, new Vector2(.5f, 1), Vector2.zero, Vector2.zero, new Color(.03f, .05f, .08f, .8f));
+            bar.rectTransform.anchorMin = new Vector2(0, 1); bar.rectTransform.anchorMax = Vector2.one;
+            bar.rectTransform.pivot = new Vector2(.5f, 1); bar.rectTransform.sizeDelta = new Vector2(0, 105);
+            bar.raycastTarget = false;
+            stats = Label("Stats", hud.transform, new Vector2(0, 1), new Vector2(25, -32), new Vector2(1150, 42), 26, TextAnchor.MiddleLeft);
+            StretchHudText(stats, -32);
+            ammo = Label("Ammo", hud.transform, new Vector2(0, 1), new Vector2(25, -77), new Vector2(1150, 35), 22, TextAnchor.MiddleLeft);
+            StretchHudText(ammo, -77);
+            Button("PAUZA", hud.transform, new Vector2(1, 1), new Vector2(-90, -50), new Vector2(130, 62), game.PauseRun);
             MoveStick = Stick("RUCH", hud.transform, new Vector2(0, 0), new Vector2(155, 150));
-            AimStick = Stick("CEL I OGIEN", hud.transform, new Vector2(1, 0), new Vector2(-155, 150));
-            Button("Przeladuj", hud.transform, new Vector2(1, 0), new Vector2(-370, 80), new Vector2(160, 65), game.Player.Reload);
+            AimStick = Stick("CEL I OGIEŃ", hud.transform, new Vector2(1, 0), new Vector2(-155, 150));
+            Button("Przeładuj", hud.transform, new Vector2(1, 0), new Vector2(-370, 80), new Vector2(160, 65), game.Player.Reload);
             Button("Granat", hud.transform, new Vector2(1, 0), new Vector2(-370, 165), new Vector2(160, 65), game.ThrowGrenade);
             notice = Label("Notice", hud.transform, new Vector2(.5f, .75f), Vector2.zero, new Vector2(900, 50), 28, TextAnchor.MiddleCenter);
-            damageFlash = Box("Damage Flash", safe, new Vector2(.5f, .5f), Vector2.zero, Vector2.zero, Color.clear);
+            damageFlash = Box("Damage Flash", safe, Vector2.one * .5f, Vector2.zero, Vector2.zero, Color.clear);
             Stretch(damageFlash.rectTransform); damageFlash.raycastTarget = false;
+        }
 
+        void StretchHudText(Text text, float y)
+        {
+            var rect = text.rectTransform;
+            rect.anchorMin = new Vector2(0, 1); rect.anchorMax = Vector2.one;
+            rect.pivot = new Vector2(.5f, .5f);
+            rect.offsetMin = new Vector2(25, y - 21); rect.offsetMax = new Vector2(-175, y + 21);
+            text.resizeTextForBestFit = true; text.resizeTextMinSize = 17; text.resizeTextMaxSize = text.fontSize;
+        }
+
+        void BuildMenu()
+        {
             menu = Panel("Main Menu");
-            var menuCard = Card(menu.transform, new Vector2(850, 550));
-            TextAt(menuCard, "BITE BACK", -55, 44);
-            TextAt(menuCard, "Przetrwaj w miescie opanowanym przez zombie", -110, 23);
-            menuMoney = TextAt(menuCard, "", -170, 25);
+            Transform card = Card(menu.transform, 1260, 700);
+            TextAt(card, "MIASTO NALEŻY DO NICH. JESZCZE.", 60, 48, 690, 40, 21, Accent);
+            TextAt(card, "BITE\nBACK", 55, 100, 680, 250, 104, Color.white, FontStyle.Bold);
+            TextAt(card, "Przetrwaj kolejną ulicę.", 60, 355, 670, 55, 30, Muted);
+            menuMoney = TextAt(card, "", 60, 440, 640, 60, 35, Gold);
+            bestScore = TextAt(card, "", 60, 505, 640, 40, 24, Muted);
+            equipped = TextAt(card, "", 60, 555, 650, 45, 24, Color.white);
+            ButtonAt("GRAJ", card, 795, 140, 405, 86, game.BeginRun, Accent);
+            ButtonAt("ZBROJOWNIA", card, 795, 248, 405, 66, ShowArmory, Surface);
+            ButtonAt("USTAWIENIA", card, 795, 333, 405, 66, () => ShowOptions(menu), Surface);
+            ButtonAt("JAK GRAĆ", card, 795, 418, 405, 66, () => SelectScreen(help), Surface);
+            ButtonAt("WYJDŹ", card, 795, 503, 405, 66,
+                () => Confirm("Zamknąć Bite Back?\nTwoje dolary i bronie są zapisane.", Quit), Surface);
+            TextAt(card, "BITE BACK  /  " + Application.version, 60, 644, 1100, 28, 17, Muted);
+        }
+
+        void BuildArmory()
+        {
+            armory = Panel("Armory");
+            Transform card = Card(armory.transform, 1260, 700);
+            TextAt(card, "ZBROJOWNIA", 50, 35, 750, 70, 44, Color.white, FontStyle.Bold);
+            armoryMoney = TextAt(card, "", 870, 48, 340, 45, 28, Gold);
             for (int i = 0; i < 3; i++)
             {
                 int index = i;
-                weaponLabels[i] = Button("", menuCard, new Vector2(.5f, 1), new Vector2((i - 1) * 260, -260),
-                    new Vector2(240, 90), () => game.SelectWeapon(index));
+                var weapon = game.settings.weapons[i];
+                var tile = BoxAt("Weapon " + i, card, 50 + i * 390, 140, 370, 365, Surface);
+                weaponStripes[i] = BoxAt("Selected stripe", tile.transform, 0, 0, 370, 5, Muted);
+                TextAt(tile.transform, "0" + (i + 1), 24, 22, 320, 35, 20, Accent);
+                TextAt(tile.transform, weapon.title, 24, 65, 322, 60, 30, Color.white, FontStyle.Bold);
+                string damage = weapon.pellets > 1 ? weapon.damage.ToString("0.#") + " × " + weapon.pellets : weapon.damage.ToString("0.#");
+                TextAt(tile.transform, "Obrażenia: " + damage + "\nMagazynek: " + weapon.magazine +
+                    "\nPrzeładowanie: " + weapon.reloadSeconds.ToString("0.#") + " s", 24, 145, 322, 110, 23, Muted);
+                weaponButtons[i] = ButtonAt("", tile.transform, 24, 285, 322, 60, () => game.SelectWeapon(index), Accent);
             }
-            Button("GRAJ", menuCard, new Vector2(.5f, 1), new Vector2(0, -365), new Vector2(400, 72), game.BeginRun);
-            menuHint = TextAt(menuCard, "Lewy joystick: ruch   |   Prawy joystick: cel i ogien\nPC: WASD + mysz, R przeladowanie, G granat, Esc pauza", -465, 21);
+            armoryHint = TextAt(card, "Wybierz broń na następną rundę.", 50, 525, 1160, 65, 23, Muted);
+            ButtonAt("POWRÓT", card, 50, 615, 260, 58, ShowMenu, Surface);
+            ButtonAt("GRAJ", card, 870, 615, 340, 58, game.BeginRun, Accent);
+        }
 
+        void BuildOptions()
+        {
+            options = Panel("Options");
+            Transform card = Card(options.transform, 1000, 640);
+            TextAt(card, "USTAWIENIA", 50, 35, 900, 70, 44, Color.white, FontStyle.Bold);
+            volumeText = TextAt(card, "", 60, 155, 880, 50, 28, Color.white);
+            volumeSlider = MakeSlider(card, 60, 230, 880, 46);
+            volumeSlider.SetValueWithoutNotify(game.Preferences.Volume);
+            volumeSlider.onValueChanged.AddListener(value => { game.Preferences.SetVolume(value); RefreshOptions(); });
+            TextAt(card, "Płynność gry", 60, 320, 880, 45, 28, Color.white);
+            fps30 = ButtonAt("30 FPS", card, 60, 385, 220, 65, () => SetFPS(30), Surface);
+            fps60 = ButtonAt("60 FPS", card, 300, 385, 220, 65, () => SetFPS(60), Surface);
+            TextAt(card, "30 FPS: oszczędzanie baterii   •   60 FPS: płynniejszy ruch", 60, 470, 880, 45, 22, Muted);
+            ButtonAt("POWRÓT", card, 60, 550, 270, 60, CloseOptions, Surface);
+            RefreshOptions();
+        }
+
+        void BuildHelp()
+        {
+            help = Panel("How To Play");
+            Transform card = Card(help.transform, 1100, 670);
+            TextAt(card, "JAK GRAĆ", 50, 35, 1000, 70, 44, Color.white, FontStyle.Bold);
+            TextAt(card, "RUCH I WALKA", 55, 135, 990, 40, 24, Accent);
+            TextAt(card, "Lewy joystick: poruszanie się.\nPrawy joystick: celowanie i strzelanie.\nPrzyciski po prawej: granat i przeładowanie.", 55, 190, 990, 125, 26, Color.white);
+            TextAt(card, "WYNIK I ROZWÓJ", 55, 335, 990, 40, 24, Accent);
+            TextAt(card, "Zabijaj zombie, łącz trafienia w serie i odkrywaj miasto.\nCo 100 punktów otrzymujesz 1 dolara. Kupuj broń w zbrojowni.\nPo rundzie możesz podwoić dolary, oglądając reklamę.", 55, 390, 990, 130, 25, Color.white);
+            TextAt(card, "PC: WASD + mysz   •   R: przeładuj   •   G: granat   •   Esc: pauza / powrót", 55, 535, 990, 40, 20, Muted);
+            ButtonAt("POWRÓT", card, 55, 595, 270, 55, ShowMenu, Surface);
+        }
+
+        void BuildPause()
+        {
             pause = Panel("Pause");
-            var pauseCard = Card(pause.transform, new Vector2(660, 370));
-            TextAt(pauseCard, "PAUZA", -55, 40);
-            Button("Wroc do gry", pauseCard, new Vector2(.5f, 1), new Vector2(0, -155), new Vector2(380, 65), game.ResumeRun);
-            Button("Przerwij runde", pauseCard, new Vector2(.5f, 1), new Vector2(0, -250), new Vector2(380, 65), game.ReturnToMenu);
-            TextAt(pauseCard, "Przerwana runda nie daje nagrody.", -325, 20);
+            Transform card = Card(pause.transform, 720, 490);
+            TextAt(card, "PAUZA", 50, 35, 620, 70, 46, Color.white, FontStyle.Bold);
+            ButtonAt("WRÓĆ DO GRY", card, 60, 150, 600, 75, game.ResumeRun, Accent);
+            ButtonAt("USTAWIENIA", card, 60, 250, 600, 65, () => ShowOptions(pause), Surface);
+            ButtonAt("ZAKOŃCZ RUNDĘ", card, 60, 340, 600, 65,
+                () => Confirm("Przerwać rundę?\nZa nieukończoną rundę nie otrzymasz dolarów.", game.ReturnToMenu), Danger);
+        }
 
+        void BuildResults()
+        {
             results = Panel("Results");
-            var resultsCard = Card(results.transform, new Vector2(800, 580));
-            TextAt(resultsCard, "KONIEC RUNDY", -55, 40);
-            resultText = TextAt(resultsCard, "", -245, 28);
-            resultText.rectTransform.sizeDelta = new Vector2(740, 270);
-            Button("Jeszcze raz", resultsCard, new Vector2(.5f, 1), new Vector2(-180, -480), new Vector2(320, 70), game.BeginRun);
-            Button("Menu i bronie", resultsCard, new Vector2(.5f, 1), new Vector2(180, -480), new Vector2(320, 70), game.ReturnToMenu);
+            Transform card = Card(results.transform, 1000, 720);
+            TextAt(card, "RUNDA ZAKOŃCZONA", 50, 28, 900, 65, 40, Color.white, FontStyle.Bold);
+            resultScore = TextAt(card, "", 60, 102, 880, 80, 62, Gold, FontStyle.Bold);
+            resultStats = TextAt(card, "", 60, 195, 880, 95, 26, Muted);
+            resultReward = TextAt(card, "", 60, 310, 880, 45, 30, Accent);
+            resultWallet = TextAt(card, "", 60, 362, 880, 40, 23, Color.white);
+            rewardButton = ButtonAt("", card, 60, 427, 880, 78, game.WatchRewardAd, Accent);
+            resultStatus = TextAt(card, "", 60, 517, 880, 65, 20, Muted);
+            ButtonAt("JESZCZE RAZ", card, 60, 625, 425, 65, () => game.LeaveResults(true), Surface);
+            ButtonAt("MENU", card, 515, 625, 425, 65, () => game.LeaveResults(false), Surface);
+        }
+
+        void BuildConfirmation()
+        {
+            confirmation = Overlay("Confirmation", .8f);
+            Transform card = Card(confirmation.transform, 780, 350);
+            confirmationText = TextAt(card, "", 45, 35, 690, 145, 28, Color.white);
+            ButtonAt("ANULUJ", card, 45, 235, 330, 65, () => confirmation.SetActive(false), Surface);
+            ButtonAt("TAK", card, 405, 235, 330, 65, () =>
+            {
+                Action action = confirmed; confirmed = null; confirmation.SetActive(false); action?.Invoke();
+            }, Danger);
+            confirmation.SetActive(false);
+        }
+
+        void Confirm(string message, Action action)
+        { confirmationText.text = message; confirmed = action; confirmation.SetActive(true); }
+
+        void Quit()
+        {
+            game.SaveProfile();
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+#else
+            Application.Quit();
+#endif
+        }
+
+        void ShowArmory() { SelectScreen(armory); RefreshMenu(); }
+        void ShowOptions(GameObject returnTo) { optionsReturn = returnTo; SelectScreen(options); RefreshOptions(); }
+        void CloseOptions()
+        {
+            game.Preferences.Save();
+            if (optionsReturn == pause) ShowPause(); else ShowMenu();
+        }
+        void SetFPS(int value) { game.Preferences.SetFrameRate(value); RefreshOptions(); }
+        void RefreshOptions()
+        {
+            volumeText.text = "Głośność gry: " + Mathf.RoundToInt(game.Preferences.Volume * 100) + "%";
+            Caption(fps30, game.Preferences.FrameRate == 30 ? "30 FPS  •  WYBRANE" : "30 FPS");
+            Caption(fps60, game.Preferences.FrameRate == 60 ? "60 FPS  •  WYBRANE" : "60 FPS");
+        }
+
+        public void GoBack()
+        {
+            if (game.Ads.IsShowing || game.IsTransitioning) return;
+            if (confirmation.activeSelf) { confirmation.SetActive(false); return; }
+            if (activeScreen == options) { CloseOptions(); return; }
+            if (activeScreen == armory || activeScreen == help) { ShowMenu(); return; }
+            if (game.IsPlaying) { game.PauseRun(); return; }
+            if (game.State == PrototypeState.Paused) { game.ResumeRun(); return; }
+            if (game.State == PrototypeState.Results) { game.LeaveResults(false); return; }
+            Confirm("Zamknąć Bite Back?\nTwoje dolary i bronie są zapisane.", Quit);
+        }
+
+        public void ResetSticks() { if (MoveStick != null) MoveStick.ResetStick(); if (AimStick != null) AimStick.ResetStick(); }
+        void SelectScreen(GameObject screen)
+        {
+            ResetSticks(); activeScreen = screen;
+            foreach (var item in screens) item.SetActive(item == screen);
+            hud.SetActive(screen == null);
+            if (confirmation != null) confirmation.SetActive(false);
+            damageFlash.color = Color.clear;
+        }
+        public void ShowMenu() { SelectScreen(menu); RefreshMenu(); }
+        public void ShowPause() { SelectScreen(pause); }
+        public void ShowRun() { SelectScreen(null); notice.text = ""; nextRefresh = 0; }
+        public void RefreshMenu()
+        {
+            menuMoney.text = "PORTFEL   " + game.Profile.money + " $";
+            bestScore.text = "Rekord: " + game.Profile.bestScore + " pkt";
+            equipped.text = "Wyposażenie: " + game.settings.weapons[game.Profile.selected].title;
+            armoryMoney.text = game.Profile.money + " $";
+            for (int i = 0; i < 3; i++)
+            {
+                bool selected = game.Profile.selected == i;
+                bool owned = game.Profile.unlocked[i];
+                Caption(weaponButtons[i], owned ? (selected ? "WYBRANA" : "WYBIERZ") : "KUP ZA " + game.settings.weapons[i].price + " $");
+                weaponButtons[i].interactable = !selected;
+                weaponStripes[i].color = selected ? Accent : Muted;
+            }
+            armoryHint.text = "Wybierz broń na następną rundę.";
+        }
+        public void MenuMessage(string text) { armoryHint.text = text; }
+        public void ShowResults() { resultMessage = ""; SelectScreen(results); RefreshResults(); }
+        public void ResultMessage(string text) { resultMessage = text; }
+        public void RefreshResults()
+        {
+            int seconds = (int)game.Score.Seconds;
+            resultScore.text = game.Score.Total + " PKT";
+            resultStats.text = "Zombie: " + game.Score.Kills + "     Najlepsze combo: ×" + game.Score.BestCombo +
+                "\nCzas: " + seconds / 60 + ":" + (seconds % 60).ToString("00") + "     Dystans: " + (int)game.Score.MaxDistance + " m";
+            resultReward.text = "Nagroda: +" + game.LastReward + " $" + (game.RewardBonusClaimed ? "  +  bonus odebrany" : "");
+            resultWallet.text = "Portfel: " + game.Profile.money + " $  •  Nagroda została zapisana";
+            rewardButton.interactable = game.LastReward > 0 && !game.RewardBonusClaimed && game.Ads.RewardedReady && !game.IsTransitioning;
+            Caption(rewardButton, game.RewardBonusClaimed ? "BONUS ODEBRANY" : game.LastReward == 0 ? "BRAK DOLARÓW DO PODWOJENIA" :
+                "OBEJRZYJ REKLAMĘ • PODWÓJ DOLARY\nDodatkowo +" + game.LastReward + " $");
+            resultStatus.text = resultMessage.Length > 0 ? resultMessage : game.LastReward == 0 ?
+                "Co 100 punktów otrzymujesz 1 dolara. Spróbuj kolejnej rundy." :
+                game.RewardBonusClaimed ? "Bonus za tę rundę został już dodany do portfela." : game.Ads.Status;
+        }
+        public void Notice(string text) { notice.text = text; noticeUntil = Time.time + 2.5f; }
+        public void FlashDamage() { damageFlash.color = new Color(.9f, .05f, .03f, .25f); }
+
+        void LateUpdate()
+        {
+            if (game == null) return;
             ApplySafeArea();
+            bool busy = game.Ads.IsShowing || game.IsTransitioning;
+            if (adBlocker.activeSelf != busy) adBlocker.SetActive(busy);
+            Color flash = damageFlash.color;
+            flash.a = Mathf.MoveTowards(flash.a, 0, Time.unscaledDeltaTime * 1.5f); damageFlash.color = flash;
+            if (Time.unscaledTime < nextRefresh) return;
+            nextRefresh = Time.unscaledTime + .15f;
+            if (activeScreen == results) RefreshResults();
+            if (!game.IsPlaying) return;
+            int seconds = (int)game.Score.Seconds;
+            stats.text = "HP " + game.Player.Health + "/100    Punkty " + game.Score.Total + "    Combo ×" + game.Score.Combo +
+                "    " + seconds / 60 + ":" + (seconds % 60).ToString("00") + "    " + (int)game.Score.MaxDistance + " m";
+            ammo.text = (game.Player.Reloading ? "Przeładowanie…" : "Amunicja: " + game.Player.Ammo + "/" + game.Player.Magazine) +
+                "    Granaty: " + game.Grenades + (game.Player.BoostRemaining > 0 ? "    Obrażenia ×1.5: " + Mathf.CeilToInt(game.Player.BoostRemaining) + " s" : "");
+            if (Time.time > noticeUntil) notice.text = "";
+        }
+
+        void ApplySafeArea()
+        {
+            Rect area = Screen.safeArea;
+            if (Screen.width <= 0 || Screen.height <= 0 || (area == lastSafe && Screen.width == lastWidth && Screen.height == lastHeight)) return;
+            lastSafe = area; lastWidth = Screen.width; lastHeight = Screen.height;
+            safe.anchorMin = new Vector2(area.xMin / Screen.width, area.yMin / Screen.height);
+            safe.anchorMax = new Vector2(area.xMax / Screen.width, area.yMax / Screen.height);
+            safe.offsetMin = safe.offsetMax = Vector2.zero;
+            Canvas.ForceUpdateCanvases();
+            foreach (var card in cards)
+            {
+                float scale = Mathf.Min(1, Mathf.Min((safe.rect.width - 30) / card.sizeDelta.x, (safe.rect.height - 30) / card.sizeDelta.y));
+                card.localScale = Vector3.one * Mathf.Max(.1f, scale);
+            }
         }
 
         RectTransform Full(string name, Transform parent)
@@ -105,6 +357,11 @@ namespace BiteBack.Prototype
             image.color = color;
             return image;
         }
+        Image BoxAt(string name, Transform parent, float x, float y, float width, float height, Color color)
+        {
+            var image = Box(name, parent, new Vector2(0, 1), new Vector2(x, -y), new Vector2(width, height), color);
+            image.rectTransform.pivot = new Vector2(0, 1); return image;
+        }
         Text Label(string name, Transform parent, Vector2 anchor, Vector2 pos, Vector2 size, int fontSize, TextAnchor alignment)
         {
             var text = new GameObject(name, typeof(RectTransform), typeof(Text)).GetComponent<Text>();
@@ -114,37 +371,68 @@ namespace BiteBack.Prototype
             text.font = font; text.fontSize = fontSize; text.color = Color.white; text.alignment = alignment;
             text.raycastTarget = false;
             text.horizontalOverflow = HorizontalWrapMode.Wrap;
-            text.verticalOverflow = VerticalWrapMode.Overflow;
+            text.verticalOverflow = VerticalWrapMode.Truncate;
             return text;
         }
-        Text TextAt(Transform parent, string content, float y, int fontSize)
+        Text TextAt(Transform parent, string content, float x, float y, float width, float height, int size, Color color, FontStyle style = FontStyle.Normal)
         {
-            var label = Label(content, parent, new Vector2(.5f, 1), new Vector2(0, y), new Vector2(800, 75), fontSize, TextAnchor.MiddleCenter);
-            label.text = content; return label;
+            var text = Label("Label", parent, new Vector2(0, 1), new Vector2(x, -y), new Vector2(width, height), size, TextAnchor.UpperLeft);
+            text.rectTransform.pivot = new Vector2(0, 1);
+            text.text = content; text.color = color; text.fontStyle = style;
+            return text;
         }
-        Text Button(string caption, Transform parent, Vector2 anchor, Vector2 position, Vector2 size, Action clicked)
+        UIButton Button(string caption, Transform parent, Vector2 anchor, Vector2 position, Vector2 size, Action clicked, Color? color = null)
         {
-            var image = Box(caption, parent, anchor, position, size, Accent);
-            var button = image.gameObject.AddComponent<UnityEngine.UI.Button>();
+            var image = Box(caption.Length == 0 ? "Button" : caption, parent, anchor, position, size, color ?? Accent);
+            var button = image.gameObject.AddComponent<UIButton>();
             button.targetGraphic = image;
-            var colors = button.colors; colors.highlightedColor = new Color(.8f, 1, 1); colors.pressedColor = new Color(.5f, .7f, .7f); button.colors = colors;
+            var colors = button.colors;
+            colors.highlightedColor = new Color(.85f, 1, .95f); colors.pressedColor = new Color(.6f, .8f, .75f);
+            colors.disabledColor = new Color(.5f, .55f, .55f, .7f); button.colors = colors;
             var navigation = button.navigation; navigation.mode = Navigation.Mode.None; button.navigation = navigation;
             button.onClick.AddListener(() => clicked());
-            var label = Label(caption + " text", image.transform, new Vector2(.5f, .5f), Vector2.zero, size - Vector2.one * 12, 25, TextAnchor.MiddleCenter);
-            label.text = caption; return label;
+            var label = Label("Caption", image.transform, Vector2.one * .5f, Vector2.zero, size - Vector2.one * 20, 25, TextAnchor.MiddleCenter);
+            label.color = (color ?? Accent) == Accent ? Ink : Color.white;
+            label.resizeTextForBestFit = true; label.resizeTextMinSize = 18; label.resizeTextMaxSize = 25;
+            label.fontStyle = FontStyle.Bold; label.text = caption;
+            return button;
         }
-        GameObject Panel(string name)
+        UIButton ButtonAt(string caption, Transform parent, float x, float y, float width, float height, Action clicked, Color color)
         {
-            var image = Box(name, safe, Vector2.one * .5f, Vector2.zero, Vector2.zero, new Color(0, 0, 0, .65f));
+            var button = Button(caption, parent, new Vector2(0, 1), new Vector2(x, -y), new Vector2(width, height), clicked, color);
+            ((RectTransform)button.transform).pivot = new Vector2(0, 1);
+            return button;
+        }
+        static void Caption(UIButton button, string caption)
+        { if (button != null) button.GetComponentInChildren<Text>().text = caption; }
+        GameObject Overlay(string name, float alpha)
+        {
+            var image = Box(name, safe, Vector2.one * .5f, Vector2.zero, Vector2.zero, new Color(0, 0, 0, alpha));
             Stretch(image.rectTransform); return image.gameObject;
         }
-        Transform Card(Transform parent, Vector2 size)
-        { return Box("Panel", parent, Vector2.one * .5f, Vector2.zero, size, Ink).transform; }
+        GameObject Panel(string name) { var panel = Overlay(name, .63f); screens.Add(panel); return panel; }
+        Transform Card(Transform parent, float width, float height)
+        {
+            var image = Box("Card", parent, Vector2.one * .5f, Vector2.zero, new Vector2(width, height), Ink);
+            cards.Add(image.rectTransform); return image.transform;
+        }
+        Slider MakeSlider(Transform parent, float x, float y, float width, float height)
+        {
+            var background = BoxAt("Volume slider", parent, x, y, width, height, Surface);
+            var slider = background.gameObject.AddComponent<Slider>();
+            var handleArea = Full("Handle area", background.transform);
+            handleArea.offsetMin = new Vector2(15, 0); handleArea.offsetMax = new Vector2(-15, 0);
+            var handle = Box("Handle", handleArea, new Vector2(0, .5f), Vector2.zero, new Vector2(30, height + 10), Accent);
+            slider.handleRect = handle.rectTransform; slider.targetGraphic = handle;
+            slider.minValue = 0; slider.maxValue = 1; slider.wholeNumbers = false;
+            var navigation = slider.navigation; navigation.mode = Navigation.Mode.None; slider.navigation = navigation;
+            return slider;
+        }
         BiteBackStick Stick(string title, Transform parent, Vector2 anchor, Vector2 position)
         {
             var background = Box(title, parent, anchor, position, new Vector2(220, 220), new Color(.65f, .8f, .85f, .35f));
             background.sprite = circle;
-            var handle = Box("Handle", background.transform, Vector2.one * .5f, Vector2.zero, new Vector2(82, 82), new Color(.25f, .85f, .8f, .9f));
+            var handle = Box("Handle", background.transform, Vector2.one * .5f, Vector2.zero, new Vector2(82, 82), Accent);
             handle.sprite = circle; handle.raycastTarget = false;
             var label = Label(title, background.transform, new Vector2(.5f, 0), new Vector2(0, -26), new Vector2(250, 40), 22, TextAnchor.MiddleCenter);
             label.text = title;
@@ -163,63 +451,6 @@ namespace BiteBack.Prototype
             texture.Apply();
             return Sprite.Create(texture, new Rect(0, 0, 64, 64), Vector2.one * .5f);
         }
-        public void ResetSticks() { MoveStick.ResetStick(); AimStick.ResetStick(); }
-        void SelectScreen(GameObject screen)
-        {
-            ResetSticks();
-            menu.SetActive(screen == menu); pause.SetActive(screen == pause); results.SetActive(screen == results);
-            hud.SetActive(screen == null);
-            damageFlash.color = Color.clear;
-        }
-        public void ShowMenu() { SelectScreen(menu); RefreshMenu(); }
-        public void ShowPause() { SelectScreen(pause); }
-        public void ShowRun() { SelectScreen(null); notice.text = ""; nextRefresh = 0; }
-        public void RefreshMenu()
-        {
-            menuMoney.text = "Dolary: " + game.Profile.money + " $     Rekord: " + game.Profile.bestScore;
-            for (int i = 0; i < 3; i++)
-            {
-                var weapon = game.settings.weapons[i];
-                weaponLabels[i].text = weapon.title + "\n" + (game.Profile.unlocked[i] ? (game.Profile.selected == i ? "WYBRANA" : "Wybierz") : "Odblokuj: " + weapon.price + " $");
-            }
-            MenuMessage("Lewy joystick: ruch   |   Prawy joystick: cel i ogien\nPC: WASD + mysz, R przeladowanie, G granat, Esc pauza");
-        }
-        public void MenuMessage(string text) { menuHint.text = text; }
-        public void ShowResults()
-        {
-            SelectScreen(results);
-            int seconds = (int)game.Score.Seconds;
-            resultText.text = "Wynik: " + game.Score.Total + " pkt\nZombie: " + game.Score.Kills + "     Najlepsze combo: x" + game.Score.BestCombo +
-                "\nCzas: " + (seconds / 60) + ":" + (seconds % 60).ToString("00") + "     Dystans: " + (int)game.Score.MaxDistance + " m" +
-                "\n\nNagroda: +" + game.LastReward + " $\nPortfel: " + game.Profile.money + " $";
-        }
-        public void Notice(string text) { notice.text = text; noticeUntil = Time.time + 2.5f; }
-        public void FlashDamage() { damageFlash.color = new Color(.9f, .05f, .03f, .25f); }
-        void LateUpdate()
-        {
-            if (game == null) return;
-            ApplySafeArea();
-            Color flash = damageFlash.color;
-            flash.a = Mathf.MoveTowards(flash.a, 0, Time.unscaledDeltaTime * 1.5f); damageFlash.color = flash;
-            if (!game.IsPlaying || Time.unscaledTime < nextRefresh) return;
-            nextRefresh = Time.unscaledTime + .1f;
-            int seconds = (int)game.Score.Seconds;
-            stats.text = "HP " + game.Player.Health + " / 100     Punkty " + game.Score.Total + "     Combo x" + game.Score.Combo +
-                "     " + seconds / 60 + ":" + (seconds % 60).ToString("00") + "     " + (int)game.Score.MaxDistance + " m";
-            ammo.text = (game.Player.Reloading ? "Przeladowanie..." : "Amunicja: " + game.Player.Ammo + "/" + game.Player.Magazine) +
-                "     Granaty: " + game.Grenades + (game.Player.BoostRemaining > 0 ? "     Obrazenia x1.5: " + Mathf.CeilToInt(game.Player.BoostRemaining) + " s" : "");
-            if (Time.time > noticeUntil) notice.text = "";
-        }
-        void ApplySafeArea()
-        {
-            Rect area = Screen.safeArea;
-            if (Screen.width <= 0 || Screen.height <= 0 || (area == lastSafe && Screen.width == lastWidth && Screen.height == lastHeight)) return;
-            lastSafe = area; lastWidth = Screen.width; lastHeight = Screen.height;
-            safe.anchorMin = new Vector2(area.xMin / Screen.width, area.yMin / Screen.height);
-            safe.anchorMax = new Vector2(area.xMax / Screen.width, area.yMax / Screen.height);
-            safe.offsetMin = safe.offsetMax = Vector2.zero;
-        }
-        void OnDestroy()
-        { if (circle != null) { Destroy(circle.texture); Destroy(circle); } }
+        void OnDestroy() { if (circle != null) { Destroy(circle.texture); Destroy(circle); } }
     }
 }

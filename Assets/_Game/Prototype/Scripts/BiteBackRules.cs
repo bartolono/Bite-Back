@@ -56,6 +56,11 @@ namespace BiteBack.Prototype
         public int bestScore;
         public int selected;
         public bool[] unlocked = { true, false, false };
+        // Stored with the existing v1 profile, so previously earned money and weapons survive.
+        public string lastRunId;
+        public int lastRunReward;
+        public bool lastRunBonusClaimed;
+        public int completedRuns;
 
         public void Sanitize()
         {
@@ -64,6 +69,33 @@ namespace BiteBack.Prototype
             if (unlocked == null || unlocked.Length != 3) unlocked = new[] { true, false, false };
             unlocked[0] = true;
             if (selected < 0 || selected >= 3 || !unlocked[selected]) selected = 0;
+            lastRunReward = Math.Max(0, lastRunReward);
+            completedRuns = Math.Max(0, completedRuns);
+        }
+
+        public bool RecordRun(string runId, int reward, int score)
+        {
+            if (string.IsNullOrEmpty(runId) || runId == lastRunId || reward < 0) return false;
+            Sanitize();
+            lastRunId = runId;
+            lastRunReward = reward;
+            lastRunBonusClaimed = false;
+            money = (int)Math.Min(int.MaxValue, (long)money + reward);
+            bestScore = Math.Max(bestScore, score);
+            completedRuns = (int)Math.Min(int.MaxValue, (long)completedRuns + 1);
+            return true;
+        }
+
+        public bool TryClaimRunBonus(string runId, out int granted)
+        {
+            granted = 0;
+            if (string.IsNullOrEmpty(runId) || runId != lastRunId ||
+                lastRunBonusClaimed || lastRunReward <= 0) return false;
+            Sanitize();
+            granted = (int)Math.Min(lastRunReward, (long)int.MaxValue - money);
+            money += granted;
+            lastRunBonusClaimed = true;
+            return true;
         }
 
         public bool Buy(int index, int price)
