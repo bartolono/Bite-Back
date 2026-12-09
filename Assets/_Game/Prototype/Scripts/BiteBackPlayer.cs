@@ -22,6 +22,7 @@ namespace BiteBack.Prototype
         public int Magazine { get { return weapon == null ? 0 : weapon.magazine; } }
         public bool Reloading { get { return reloadLeft > 0; } }
         public float BoostRemaining { get { return Mathf.Max(0, boostUntil - Time.time); } }
+        Vector3 ShotOrigin { get { return transform.position + Vector3.up * .9f; } }
 
         public void Initialize(BiteBackGame owner)
         {
@@ -80,23 +81,16 @@ namespace BiteBack.Prototype
             motor.Move((movement * game.settings.playerSpeed + Vector3.down * 10) * Time.deltaTime);
             SetAnimation(move.magnitude);
 
-            Vector2 stick = game.UI.AimStick.Value;
-            bool firing = stick.sqrMagnitude > .04f;
-            Vector3 aim = transform.forward;
-            if (firing) aim = (right * stick.x + forward * stick.y).normalized;
-            else if (!Application.isMobilePlatform && Mouse.current != null)
+            bool firing;
+            Vector3 aim;
+            if (game.Preferences.AutomaticFire)
             {
-                Ray ray = game.sceneCamera.ScreenPointToRay(Mouse.current.position.ReadValue());
-                float distance;
-                if (new Plane(Vector3.up, transform.position + Vector3.up * .9f).Raycast(ray, out distance))
-                {
-                    Vector3 delta = ray.GetPoint(distance) - (transform.position + Vector3.up * .9f);
-                    if (delta.sqrMagnitude > .04f) aim = delta.normalized;
-                }
-                firing = Mouse.current.leftButton.isPressed &&
-                    (EventSystem.current == null || !EventSystem.current.IsPointerOverGameObject());
+                firing = game.AutoAim.TryGetDirection(ShotOrigin, out aim);
+                if (!firing) aim = movement.sqrMagnitude > .01f ? movement.normalized : transform.forward;
+                // Reload even when the last enemy died on the last bullet.
+                if (ammo <= 0 && reloadLeft <= 0) Reload();
             }
-            if (keyboard != null && keyboard.spaceKey.isPressed) firing = true;
+            else aim = ManualAim(right, forward, keyboard, out firing);
             if (aim.sqrMagnitude > .01f) transform.rotation = Quaternion.LookRotation(aim, Vector3.up);
             if (reloadLeft > 0)
             {
@@ -109,12 +103,33 @@ namespace BiteBack.Prototype
             }
             if (firing && reloadLeft <= 0 && Time.time >= nextShot) Shoot();
         }
+        Vector3 ManualAim(Vector3 right, Vector3 forward, Keyboard keyboard, out bool firing)
+        {
+            Vector2 stick = game.UI.AimStick.Value;
+            firing = stick.sqrMagnitude > .04f;
+            Vector3 aim = transform.forward;
+            if (firing) aim = (right * stick.x + forward * stick.y).normalized;
+            else if (!Application.isMobilePlatform && Mouse.current != null)
+            {
+                Ray ray = game.sceneCamera.ScreenPointToRay(Mouse.current.position.ReadValue());
+                float distance;
+                if (new Plane(Vector3.up, ShotOrigin).Raycast(ray, out distance))
+                {
+                    Vector3 delta = ray.GetPoint(distance) - ShotOrigin;
+                    if (delta.sqrMagnitude > .04f) aim = delta.normalized;
+                }
+                firing = Mouse.current.leftButton.isPressed &&
+                    (EventSystem.current == null || !EventSystem.current.IsPointerOverGameObject());
+            }
+            if (keyboard != null && keyboard.spaceKey.isPressed) firing = true;
+            return aim;
+        }
         void Shoot()
         {
             if (ammo <= 0) { Reload(); return; }
             ammo--;
             nextShot = Time.time + 1 / Mathf.Max(.1f, weapon.shotsPerSecond);
-            Vector3 origin = transform.position + Vector3.up * .9f;
+            Vector3 origin = ShotOrigin;
             recoil = weapon.pellets > 1 ? .11f : weapon.shotsPerSecond >= 6 ? .045f : .07f;
             ApplyRecoil();
             game.Feedback.WeaponFired(weapon, holder.TransformPoint(new Vector3(0, .12f, .5f)), transform.forward);

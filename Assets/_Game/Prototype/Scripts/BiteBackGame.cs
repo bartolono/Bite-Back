@@ -18,6 +18,7 @@ namespace BiteBack.Prototype
         public BiteBackUI UI { get; private set; }
         public BiteBackAds Ads { get; private set; }
         public BiteBackCombatFeedback Feedback { get; private set; }
+        public BiteBackAutoAim AutoAim { get; private set; }
         public BiteBackPreferences Preferences { get; private set; }
         public bool IsTransitioning { get; private set; }
         public RunScore Score { get; private set; } = new RunScore();
@@ -92,6 +93,7 @@ namespace BiteBack.Prototype
                 enemies[i].transform.SetParent(actors);
                 enemies[i].Initialize(this);
             }
+            AutoAim = new BiteBackAutoAim(this, enemies);
             tracers = new LineRenderer[64]; tracerUntil = new float[64];
             for (int i = 0; i < tracers.Length; i++)
             {
@@ -348,6 +350,7 @@ namespace BiteBack.Prototype
             foreach (Transform child in effects) { child.gameObject.SetActive(false); Destroy(child.gameObject); }
             foreach (var line in tracers) line.enabled = false;
             Feedback.Clear();
+            AutoAim.Reset();
             Player.ResetCombatFeedback();
             foreach (var enemy in enemies) enemy.ResetCombatFeedback();
             if (UI != null) UI.ResetSticks();
