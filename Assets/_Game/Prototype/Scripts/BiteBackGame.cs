@@ -17,6 +17,7 @@ namespace BiteBack.Prototype
         public BiteBackWorld World { get; private set; }
         public BiteBackUI UI { get; private set; }
         public BiteBackAds Ads { get; private set; }
+        public BiteBackCombatFeedback Feedback { get; private set; }
         public BiteBackPreferences Preferences { get; private set; }
         public bool IsTransitioning { get; private set; }
         public RunScore Score { get; private set; } = new RunScore();
@@ -75,6 +76,9 @@ namespace BiteBack.Prototype
             sceneCamera.transform.rotation = Quaternion.Euler(35.264f, 45, 0);
             sceneCamera.clearFlags = CameraClearFlags.SolidColor;
             sceneCamera.backgroundColor = new Color(.09f, .12f, .15f);
+            Feedback = new GameObject("Combat Feedback").AddComponent<BiteBackCombatFeedback>();
+            Feedback.transform.SetParent(transform, false);
+            Feedback.Initialize(this);
             actors = new GameObject("Actors").transform; actors.SetParent(transform);
             effects = new GameObject("Temporary Effects").transform; effects.SetParent(transform);
             Player = new GameObject("Player").AddComponent<BiteBackPlayer>();
@@ -185,6 +189,7 @@ namespace BiteBack.Prototype
                 if (pickup.kind == 0) { Player.Heal(); UI.Notice("Apteczka +30 HP"); }
                 else if (pickup.kind == 1) { Player.Boost(); UI.Notice("Obrazenia x1.5 przez 10 sekund"); }
                 else { Grenades++; UI.Notice("Granat +1"); }
+                Feedback.PickupCollected(pickup.position, pickup.kind);
             }
         }
         void LateUpdate() { if (initialized) PositionCamera(false); }
@@ -197,6 +202,7 @@ namespace BiteBack.Prototype
         {
             if (!IsPlaying) return;
             Score.RegisterKill();
+            Feedback.ZombieDied(position);
             if (UnityEngine.Random.value < .16f) AddPickup(new Vector3(position.x, 0, position.z), UnityEngine.Random.Range(0, 3));
         }
         void AddPickup(Vector3 point, int kind)
@@ -224,6 +230,7 @@ namespace BiteBack.Prototype
             if (!IsPlaying || Grenades <= 0) return;
             Grenades--;
             Vector3 start = Player.transform.position + Vector3.up;
+            Feedback.GrenadeThrown(start);
             Vector3 target = Player.transform.position + Player.transform.forward * 6;
             RaycastHit hit;
             if (Physics.Raycast(start, Player.transform.forward, out hit, 6, ~0, QueryTriggerInteraction.Ignore))
@@ -241,6 +248,7 @@ namespace BiteBack.Prototype
                 yield return null;
             }
             view.SetActive(false); Destroy(view);
+            Feedback.Explode(target);
             foreach (var enemy in enemies)
             {
                 if (!enemy.gameObject.activeSelf || (enemy.transform.position - target).sqrMagnitude > 25) continue;
@@ -250,10 +258,6 @@ namespace BiteBack.Prototype
                 if (!Physics.Linecast(center, end, out hit, ~0, QueryTriggerInteraction.Ignore) || hit.collider.GetComponentInParent<BiteBackZombie>() == enemy)
                     enemy.Damage(130);
             }
-            var blast = BiteBackVisuals.Primitive("Blast", PrimitiveType.Sphere, effects,
-                target, new Vector3(10, .08f, 10), settings.grenadeMaterial);
-            yield return new WaitForSeconds(.15f);
-            Destroy(blast);
         }
         public void EndRun()
         {
@@ -266,6 +270,7 @@ namespace BiteBack.Prototype
             SaveProfile();
             State = PrototypeState.Results;
             ClearEffects(); Player.SetAnimation(0);
+            if (Player.Health <= 0) Feedback.PlayerDefeated(Player.transform.position);
             Time.timeScale = 0;
             UI.ShowResults();
         }
@@ -273,11 +278,13 @@ namespace BiteBack.Prototype
         {
             if (!IsPlaying) return;
             State = PrototypeState.Paused; Time.timeScale = 0; UI.ShowPause(); SaveProfile();
+            Feedback.SetPaused(true);
         }
         public void ResumeRun()
         {
             if (State != PrototypeState.Paused || Ads.IsShowing || IsTransitioning) return;
             Time.timeScale = 1; State = PrototypeState.Playing; UI.ShowRun();
+            Feedback.SetPaused(false);
         }
         public void ReturnToMenu()
         {
@@ -340,6 +347,9 @@ namespace BiteBack.Prototype
             StopAllCoroutines();
             foreach (Transform child in effects) { child.gameObject.SetActive(false); Destroy(child.gameObject); }
             foreach (var line in tracers) line.enabled = false;
+            Feedback.Clear();
+            Player.ResetCombatFeedback();
+            foreach (var enemy in enemies) enemy.ResetCombatFeedback();
             if (UI != null) UI.ResetSticks();
         }
         void OnApplicationPause(bool paused) { if (initialized && paused) { PauseRun(); SaveProfile(); } }

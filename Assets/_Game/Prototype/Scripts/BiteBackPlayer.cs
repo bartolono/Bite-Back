@@ -9,10 +9,13 @@ namespace BiteBack.Prototype
         BiteBackGame game;
         CharacterController motor;
         Animator animator;
+        BiteBackHitFlash hitFlash;
         Transform holder;
         GameObject gun;
         WeaponSpec weapon;
         float nextShot, reloadLeft, invulnerableUntil, boostUntil;
+        float recoil;
+        static readonly Vector3 HolderPosition = new Vector3(.28f, .85f, .4f);
         int ammo;
         public int Health { get; private set; } = 100;
         public int Ammo { get { return ammo; } }
@@ -28,9 +31,11 @@ namespace BiteBack.Prototype
             motor.center = new Vector3(0, .85f, 0);
             motor.stepOffset = .2f; motor.skinWidth = .035f;
             animator = BiteBackVisuals.Character(transform, game.settings, game.settings.playerMaterial);
+            hitFlash = gameObject.AddComponent<BiteBackHitFlash>();
+            hitFlash.Initialize(transform, game.Feedback.HitFlashMaterial);
             holder = new GameObject("Weapon Holder").transform;
             holder.SetParent(transform, false);
-            holder.localPosition = new Vector3(.28f, .85f, .4f);
+            holder.localPosition = HolderPosition;
         }
         public void ResetPlayer(WeaponSpec selected)
         {
@@ -39,6 +44,7 @@ namespace BiteBack.Prototype
             motor.enabled = true;
             Health = 100; boostUntil = 0; invulnerableUntil = 0; nextShot = 0; reloadLeft = 0;
             weapon = selected; ammo = weapon.magazine;
+            ResetCombatFeedback();
             if (gun != null) { gun.SetActive(false); Destroy(gun); }
             gun = BiteBackVisuals.Model(weapon.model, holder, game.settings.weaponMaterial, .32f, .85f, .85f);
             if (gun == null)
@@ -54,6 +60,8 @@ namespace BiteBack.Prototype
         void Update()
         {
             if (game == null || !game.IsPlaying) return;
+            recoil = Mathf.MoveTowards(recoil, 0, Time.deltaTime * .7f);
+            ApplyRecoil();
             Vector2 move = game.UI.MoveStick.Value;
             var keyboard = Keyboard.current;
             if (keyboard != null)
@@ -93,7 +101,11 @@ namespace BiteBack.Prototype
             if (reloadLeft > 0)
             {
                 reloadLeft -= Time.deltaTime;
-                if (reloadLeft <= 0) ammo = weapon.magazine;
+                if (reloadLeft <= 0)
+                {
+                    ammo = weapon.magazine;
+                    game.Feedback.ReloadCompleted();
+                }
             }
             if (firing && reloadLeft <= 0 && Time.time >= nextShot) Shoot();
         }
@@ -103,6 +115,9 @@ namespace BiteBack.Prototype
             ammo--;
             nextShot = Time.time + 1 / Mathf.Max(.1f, weapon.shotsPerSecond);
             Vector3 origin = transform.position + Vector3.up * .9f;
+            recoil = weapon.pellets > 1 ? .11f : weapon.shotsPerSecond >= 6 ? .045f : .07f;
+            ApplyRecoil();
+            game.Feedback.WeaponFired(weapon, holder.TransformPoint(new Vector3(0, .12f, .5f)), transform.forward);
             for (int i = 0; i < weapon.pellets; i++)
             {
                 Vector3 direction = Quaternion.Euler(0, Random.Range(-weapon.spread, weapon.spread), 0) * transform.forward;
@@ -112,13 +127,30 @@ namespace BiteBack.Prototype
                 {
                     end = hit.point;
                     var zombie = hit.collider.GetComponentInParent<BiteBackZombie>();
-                    if (zombie != null) zombie.Damage(weapon.damage * (BoostRemaining > 0 ? 1.5f : 1));
+                    if (zombie != null) zombie.Damage(weapon.damage * (BoostRemaining > 0 ? 1.5f : 1), hit.point, hit.normal);
+                    else game.Feedback.SurfaceHit(hit.point, hit.normal);
                 }
                 game.Trace(origin + direction * .45f, end);
             }
         }
         public void Reload()
-        { if (game.IsPlaying && reloadLeft <= 0 && ammo < weapon.magazine) reloadLeft = weapon.reloadSeconds; }
+        {
+            if (!game.IsPlaying || reloadLeft > 0 || ammo >= weapon.magazine) return;
+            reloadLeft = weapon.reloadSeconds;
+            game.Feedback.ReloadStarted();
+        }
+        void ApplyRecoil()
+        {
+            holder.localPosition = HolderPosition - Vector3.forward * recoil;
+            holder.localRotation = Quaternion.Euler(-recoil * 45, 0, 0);
+        }
+        public void ResetCombatFeedback()
+        {
+            recoil = 0;
+            if (holder != null) ApplyRecoil();
+            if (hitFlash != null) hitFlash.Restore();
+            game.Feedback.CancelReload();
+        }
         public void TakeDamage(int amount)
         {
             if (!game.IsPlaying || Time.time < invulnerableUntil || Health <= 0) return;
@@ -126,6 +158,11 @@ namespace BiteBack.Prototype
             invulnerableUntil = Time.time + .45f;
             game.UI.FlashDamage();
             if (Health == 0) game.EndRun();
+            else
+            {
+                hitFlash.Flash(game.Feedback.HitFlashSeconds);
+                game.Feedback.PlayerHit(transform.position);
+            }
         }
         public void Heal() { Health = Mathf.Min(100, Health + 30); }
         public void Boost() { boostUntil = Time.time + 10; }

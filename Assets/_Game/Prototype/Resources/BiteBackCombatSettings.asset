@@ -1,0 +1,36 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 51d196b446fa550d949504b6d13b7d2e, type: 3}
+  m_Name: BiteBackCombatSettings
+  m_EditorClassIdentifier: Assembly-CSharp::BiteBack.Prototype.BiteBackCombatSettings
+  pistolShot: {fileID: 8300000, guid: 7cfdce649fd956dc9fe36f60900422df, type: 3}
+  shotgunShot: {fileID: 8300000, guid: bedc30e59d575530915d98b4aaa87f15, type: 3}
+  rifleShot: {fileID: 8300000, guid: 2ce96cdb891a5092acf06aa9b668dbfc, type: 3}
+  reloadStart: {fileID: 8300000, guid: c29bf9573bf958fe84eaf1a1f01c034e, type: 3}
+  reloadReady: {fileID: 8300000, guid: f47b8aa474cd5a0289860bdbc307273c, type: 3}
+  zombieHit: {fileID: 8300000, guid: 444c7db7edef5e26acd6ee5f4118df33, type: 3}
+  surfaceHit: {fileID: 8300000, guid: aa288a2874f7590faa7a2fb75f7cc0b2, type: 3}
+  zombieDeath: {fileID: 8300000, guid: 0980f132d49d51279b3e089bda535725, type: 3}
+  playerHurt: {fileID: 8300000, guid: a472e8a76bea596ca207d1af44e0a938, type: 3}
+  grenadeThrow: {fileID: 8300000, guid: 2b48936a7e775421b2d4c3d1dc15f68f, type: 3}
+  explosion: {fileID: 8300000, guid: 4cc8e25d57425a75bbcd45ca64d1fd29, type: 3}
+  pickup: {fileID: 8300000, guid: 3eb84cfb705252fbb541d50b0bdbee88, type: 3}
+  soundVolume: 0.75
+  maxVoices: 12
+  audibleDistance: 28
+  effectsEnabled: 1
+  particleMaterial: {fileID: 2100000, guid: 6793510431645620960fc10f2737661f, type: 2}
+  ringMaterial: {fileID: 2100000, guid: 5b65153e598f50168557963d4cf18e2c, type: 2}
+  hitFlashMaterial: {fileID: 2100000, guid: 99bfd232e822574a8261fe4ec1503248, type: 2}
+  maxParticles: 160
+  effectScale: 1
+  hitFlashSeconds: 0.075

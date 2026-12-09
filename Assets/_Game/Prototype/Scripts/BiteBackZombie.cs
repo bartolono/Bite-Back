@@ -7,6 +7,7 @@ namespace BiteBack.Prototype
         BiteBackGame game;
         CharacterController motor;
         Animator animator;
+        BiteBackHitFlash hitFlash;
         float health, speed, nextAttack;
         bool dead = true;
         Vector3 waypoint;
@@ -18,6 +19,8 @@ namespace BiteBack.Prototype
             motor.center = Vector3.up * .8f;
             motor.stepOffset = .15f; motor.skinWidth = .025f;
             animator = BiteBackVisuals.Character(transform, game.settings, game.settings.zombieMaterial);
+            hitFlash = gameObject.AddComponent<BiteBackHitFlash>();
+            hitFlash.Initialize(transform, game.Feedback.HitFlashMaterial);
             gameObject.SetActive(false);
         }
         public void Spawn(Vector3 position, int pressure)
@@ -27,6 +30,7 @@ namespace BiteBack.Prototype
             health = 50 + Mathf.Min(pressure, 12) * 4;
             speed = Mathf.Min(3.6f, 1.8f + pressure * .1f);
             nextAttack = 0; dead = false; waypoint = position;
+            ResetCombatFeedback();
             gameObject.SetActive(true);
             motor.enabled = true;
         }
@@ -65,12 +69,20 @@ namespace BiteBack.Prototype
         {
             if (dead || !game.IsPlaying) return;
             health -= amount;
-            if (health > 0) return;
+            if (health > 0) { hitFlash.Flash(game.Feedback.HitFlashSeconds); return; }
             dead = true;
             motor.enabled = false;
             game.ZombieKilled(transform.position);
             gameObject.SetActive(false);
         }
+        public void Damage(float amount, Vector3 point, Vector3 normal)
+        {
+            if (dead || !game.IsPlaying) return;
+            game.Feedback.ZombieHit(point, normal);
+            Damage(amount);
+        }
+        public void ResetCombatFeedback()
+        { if (hitFlash != null) hitFlash.Restore(); }
         public void Despawn()
         { dead = true; motor.enabled = false; gameObject.SetActive(false); }
     }
