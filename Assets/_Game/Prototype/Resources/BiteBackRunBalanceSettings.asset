@@ -12,12 +12,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ab2d1e66c01e5c389a18c18ec3b3be88, type: 3}
   m_Name: BiteBackRunBalanceSettings
   m_EditorClassIdentifier: Assembly-CSharp::BiteBack.Prototype.BiteBackRunBalanceSettings
-  hordeTimingVersion: 3
+  hordeTimingVersion: 4
   initialSpawnDelay: 3
-  firstHordeAt: 45
-  timeBetweenHordes: 45
+  firstHordeAt: 30
+  timeBetweenHordes: 30
   timeBetweenHordesDecrease: 5
-  minimumTimeBetweenHordes: 20
+  minimumTimeBetweenHordes: 10
   hordeDuration: 15
   hordeDurationIncrease: 5
   hordeIntervalMultiplier: 0.65

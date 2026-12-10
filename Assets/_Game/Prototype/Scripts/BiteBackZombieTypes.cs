@@ -29,6 +29,8 @@ namespace BiteBack.Prototype
         public int maxRunners = 6, maxBrutes = 3;
         public int runnerLimitIncreasePerHorde = 1, bruteLimitIncreasePerHorde = 1;
         public int runnerLimitCeiling = 12, bruteLimitCeiling = 6;
+        public float healthIncreasePerHorde = .08f, healthMultiplierCeiling = 3;
+        public float runnerSpeedIncreasePerHorde = .12f, runnerSpeedCeiling = 4.8f;
         public BiteBackZombieModifiers runner = BiteBackZombieModifiers.Runner();
         public BiteBackZombieModifiers brute = BiteBackZombieModifiers.Brute();
     }
@@ -53,6 +55,7 @@ namespace BiteBack.Prototype
         readonly int runnerFrom, bruteFrom, maxRunners, maxBrutes;
         readonly int runnerIncrease, bruteIncrease, runnerCeiling, bruteCeiling;
         readonly float runnerChance, bruteChance, hordeBonus;
+        readonly float healthIncrease, healthCeiling, runnerSpeedIncrease, runnerSpeedCeiling;
         readonly BiteBackZombieModifiers normal, runner, brute;
         bool runnerIntroduced, bruteIntroduced;
 
@@ -70,6 +73,10 @@ namespace BiteBack.Prototype
             runnerChance = Clean(value.runnerChance, 0, 1, .2f);
             bruteChance = Clean(value.bruteChance, 0, 1, .12f);
             hordeBonus = Clean(value.hordeChanceBonus, 0, .25f, .05f);
+            healthIncrease = Clean(value.healthIncreasePerHorde, 0, .5f, .08f);
+            healthCeiling = Clean(value.healthMultiplierCeiling, 1, 10, 3);
+            runnerSpeedIncrease = Clean(value.runnerSpeedIncreasePerHorde, 0, 1, .12f);
+            runnerSpeedCeiling = Clean(value.runnerSpeedCeiling, .1f, 5.5f, 4.8f);
             normal = new BiteBackZombieModifiers();
             runner = Copy(value.runner, BiteBackZombieModifiers.Runner());
             brute = Copy(value.brute, BiteBackZombieModifiers.Brute());
@@ -99,7 +106,7 @@ namespace BiteBack.Prototype
         {
             if (!enabled) return new BiteBackZombieTypeLimits();
             // During Hunt, Wave names the upcoming horde. Its increase starts only when that horde begins.
-            long reached = Math.Max(0, (long)pacing.Wave - (pacing.Phase == BiteBackRunPhase.Horde ? 0 : 1));
+            long reached = StartedHorde(pacing);
             return new BiteBackZombieTypeLimits
             {
                 Runners = GrowingLimit(maxRunners, runnerIncrease, runnerCeiling, runnerFrom, reached),
@@ -123,10 +130,17 @@ namespace BiteBack.Prototype
             return false;
         }
 
-        public BiteBackZombieSpawn CreateSpawn(BiteBackZombieType type, BiteBackSpawnStats baseline)
+        public BiteBackZombieSpawn CreateSpawn(BiteBackZombieType type, BiteBackSpawnStats baseline,
+            BiteBackRunPacing pacing = default(BiteBackRunPacing))
         {
             if (type != BiteBackZombieType.Runner && type != BiteBackZombieType.Brute) type = BiteBackZombieType.Normal;
             var modifiers = type == BiteBackZombieType.Runner ? runner : type == BiteBackZombieType.Brute ? brute : normal;
+            long reached = StartedHorde(pacing);
+            // Each new enemy takes one snapshot. Existing enemies are never healed by a horde transition.
+            float healthMultiplier = (float)Math.Min(healthCeiling, 1 + Math.Max(0, reached - 1) * (double)healthIncrease);
+            float speed = Clean(Clean(baseline.Speed, .1f, 5.5f, 1.7f) * modifiers.speedMultiplier, .1f, 5.5f, 1.7f);
+            if (type == BiteBackZombieType.Runner)
+                speed = (float)Math.Min(runnerSpeedCeiling, speed + Math.Max(0, reached - runnerFrom) * (double)runnerSpeedIncrease);
             return new BiteBackZombieSpawn
             {
                 Type = type, KillPoints = modifiers.killPoints,
@@ -136,14 +150,17 @@ namespace BiteBack.Prototype
                 CollisionRadius = type == BiteBackZombieType.Runner ? .27f : type == BiteBackZombieType.Brute ? .31f : .3f,
                 Stats = new BiteBackSpawnStats
                 {
-                    Health = Clean(Clean(baseline.Health, 1, 10000, 42) * modifiers.healthMultiplier, 1, 10000, 42),
-                    Speed = Clean(Clean(baseline.Speed, .1f, 5.5f, 1.7f) * modifiers.speedMultiplier, .1f, 5.5f, 1.7f),
+                    Health = Clean(Clean(baseline.Health, 1, 10000, 42) * modifiers.healthMultiplier * healthMultiplier, 1, 10000, 42),
+                    Speed = speed,
                     Damage = Clamp((int)Math.Round(Clamp(baseline.Damage, 1, 100) * modifiers.damageMultiplier,
                         MidpointRounding.AwayFromZero), 1, 100),
                     AttackInterval = Clean(Clean(baseline.AttackInterval, .2f, 5, 1) * modifiers.attackIntervalMultiplier, .2f, 5, 1)
                 }
             };
         }
+
+        static long StartedHorde(BiteBackRunPacing pacing)
+        { return Math.Max(0, (long)pacing.Wave - (pacing.Phase == BiteBackRunPhase.Horde ? 0 : 1)); }
 
         static BiteBackZombieModifiers Copy(BiteBackZombieModifiers source, BiteBackZombieModifiers fallback)
         {

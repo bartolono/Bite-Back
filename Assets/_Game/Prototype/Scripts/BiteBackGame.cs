@@ -237,7 +237,7 @@ namespace BiteBack.Prototype
                     if (!World.RandomFree(position, 16, 35, sceneCamera, out point)) break;
                     if (!FreeZombieSpawn(point)) continue;
                     var type = zombieTypeDirector.Select(plan.Pacing, livingRunners, livingBrutes, UnityEngine.Random.value);
-                    available.Spawn(point, zombieTypeDirector.CreateSpawn(type, plan.Pacing.Zombie));
+                    available.Spawn(point, zombieTypeDirector.CreateSpawn(type, plan.Pacing.Zombie, plan.Pacing));
                     if (type == BiteBackZombieType.Runner) livingRunners++;
                     else if (type == BiteBackZombieType.Brute) livingBrutes++;
                     if (zombieTypeDirector.MarkSpawned(type))

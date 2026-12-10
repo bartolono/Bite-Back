@@ -19,10 +19,11 @@ namespace BiteBack.Prototype.Editor
                 AssetDatabase.CreateAsset(settings, Path);
                 AssetDatabase.SaveAssets();
             }
-            if (settings.NeedsLimitGrowthUpgrade)
+            if (settings.NeedsLimitGrowthUpgrade || settings.NeedsStatGrowthUpgrade)
             {
-                Undo.RecordObject(settings, "Upgrade zombie population growth");
+                Undo.RecordObject(settings, "Upgrade zombie population and stat growth");
                 settings.UpgradeLimitGrowth();
+                settings.UpgradeStatGrowth();
                 EditorUtility.SetDirty(settings);
                 AssetDatabase.SaveAssets();
             }
@@ -33,6 +34,9 @@ namespace BiteBack.Prototype.Editor
                 ". Limity startowe: " + settings.maxRunners + " / " + settings.maxBrutes +
                 ", przyrost na hordę: +" + settings.runnerLimitIncreasePerHorde + " / +" + settings.bruteLimitIncreasePerHorde +
                 ", maksima: " + settings.runnerLimitCeiling + " / " + settings.bruteLimitCeiling +
+                ". HP: +" + (settings.healthIncreasePerHorde * 100).ToString("0.#") + "% na hordę po pierwszej, do ×" +
+                settings.healthMultiplierCeiling + ". Prędkość biegacza: +" + settings.runnerSpeedIncreasePerHorde +
+                " na hordę po odblokowaniu, maks. " + settings.runnerSpeedCeiling + " jednostki/s" +
                 ". Zmieniaj wartości poza Play; nowa runda pobierze nowy balans.", settings);
         }
 

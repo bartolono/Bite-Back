@@ -25,10 +25,10 @@ namespace BiteBack.Prototype
     public sealed class BiteBackRunBalance
     {
         public float initialSpawnDelay = 3;
-        public float firstHordeAt = 45;
-        public float timeBetweenHordes = 45;
+        public float firstHordeAt = 30;
+        public float timeBetweenHordes = 30;
         public float timeBetweenHordesDecrease = 5;
-        public float minimumTimeBetweenHordes = 20;
+        public float minimumTimeBetweenHordes = 10;
         public float hordeDuration = 15;
         public float hordeDurationIncrease = 5;
         public float hordeIntervalMultiplier = .65f;
@@ -87,11 +87,11 @@ namespace BiteBack.Prototype
         {
             var value = input ?? new BiteBackRunBalance();
             initialDelay = Clean(value.initialSpawnDelay, 0, 30, 3);
-            firstHorde = Math.Max(initialDelay, Clean(value.firstHordeAt, 0, 3600, 45));
-            betweenHordes = Clean(value.timeBetweenHordes, 0, 3600, 45);
+            firstHorde = Math.Max(initialDelay, Clean(value.firstHordeAt, 0, 3600, 30));
+            betweenHordes = Clean(value.timeBetweenHordes, 0, 3600, 30);
             gapDecrease = Clean(value.timeBetweenHordesDecrease, 0, 600, 5);
             // A custom floor must not make a short or zero gap longer than its starting value.
-            minimumGap = Clean(value.minimumTimeBetweenHordes, 0, betweenHordes, 20);
+            minimumGap = Clean(value.minimumTimeBetweenHordes, 0, betweenHordes, 10);
             horde = Clean(value.hordeDuration, 1, 3600, 15);
             growth = Clean(value.hordeDurationIncrease, 0, 600, 5);
             hordeMultiplier = Clean(value.hordeIntervalMultiplier, .25f, 1, .65f);

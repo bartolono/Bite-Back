@@ -8,13 +8,13 @@ namespace BiteBack.Prototype
         [SerializeField, HideInInspector] int hordeTimingVersion;
         [Header("Krótsza pogoń i rosnący czas hord (sekundy)")]
         [Range(0, 30)] public float initialSpawnDelay = 3;
-        [Min(0)] public float firstHordeAt = 45;
+        [Min(0)] public float firstHordeAt = 30;
         [Tooltip("Bazowy czas zwykłej pogoni. Po pierwszej hordzie jest już pomniejszony o jedną redukcję.")]
-        [Min(0)] public float timeBetweenHordes = 45;
+        [Min(0)] public float timeBetweenHordes = 30;
         [Tooltip("O ile sekund skraca się pogoń po każdej ukończonej hordzie. Zero wyłącza skracanie.")]
         [Min(0)] public float timeBetweenHordesDecrease = 5;
         [Tooltip("Minimalny czas pogoni między hordami. Nie przekracza bazowego czasu pogoni.")]
-        [Min(0)] public float minimumTimeBetweenHordes = 20;
+        [Min(0)] public float minimumTimeBetweenHordes = 10;
         [Tooltip("Długość pierwszej hordy.")]
         [Min(1)] public float hordeDuration = 15;
         [Tooltip("O ile sekund wydłuża się każda kolejna horda.")]
@@ -30,20 +30,18 @@ namespace BiteBack.Prototype
         [Header("Krzywa trudności — wartości pomiędzy etapami są interpolowane")]
         public BiteBackDifficultyStage[] stages = BiteBackRunBalance.DefaultStages();
 
-        public bool NeedsHordeTimingUpgrade { get { return hordeTimingVersion < 3; } }
+        public bool NeedsHordeTimingUpgrade { get { return hordeTimingVersion < 4; } }
 
         public bool UpgradeHordeTiming()
         {
             if (!NeedsHordeTimingUpgrade) return false;
-            // Upgrade only newly introduced fields; preserve settings from the previous patch.
-            if (hordeTimingVersion < 2)
-            {
-                timeBetweenHordes = 45;
-                hordeDurationIncrease = 5;
-            }
+            // Apply the requested 30 -> 10 second pacing once. Preserve combat stages and growing duration.
+            if (hordeTimingVersion < 2) hordeDurationIncrease = 5;
+            firstHordeAt = 30;
+            timeBetweenHordes = 30;
             timeBetweenHordesDecrease = 5;
-            minimumTimeBetweenHordes = 20;
-            hordeTimingVersion = 3;
+            minimumTimeBetweenHordes = 10;
+            hordeTimingVersion = 4;
             return true;
         }
 
@@ -51,11 +49,12 @@ namespace BiteBack.Prototype
         {
             return new BiteBackRunBalance
             {
-                initialSpawnDelay = initialSpawnDelay, firstHordeAt = firstHordeAt,
+                initialSpawnDelay = initialSpawnDelay,
                 // Legacy assets also work at runtime before the editor migration has been saved.
-                timeBetweenHordes = hordeTimingVersion < 2 ? 45 : timeBetweenHordes,
-                timeBetweenHordesDecrease = hordeTimingVersion < 3 ? 5 : timeBetweenHordesDecrease,
-                minimumTimeBetweenHordes = hordeTimingVersion < 3 ? 20 : minimumTimeBetweenHordes,
+                firstHordeAt = NeedsHordeTimingUpgrade ? 30 : firstHordeAt,
+                timeBetweenHordes = NeedsHordeTimingUpgrade ? 30 : timeBetweenHordes,
+                timeBetweenHordesDecrease = NeedsHordeTimingUpgrade ? 5 : timeBetweenHordesDecrease,
+                minimumTimeBetweenHordes = NeedsHordeTimingUpgrade ? 10 : minimumTimeBetweenHordes,
                 hordeDuration = hordeDuration,
                 hordeDurationIncrease = hordeTimingVersion < 2 ? 5 : hordeDurationIncrease,
                 hordeIntervalMultiplier = hordeIntervalMultiplier,

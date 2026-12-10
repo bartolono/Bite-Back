@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: BiteBackZombieTypesSettings
   m_EditorClassIdentifier: Assembly-CSharp::BiteBack.Prototype.BiteBackZombieTypesSettings
   limitGrowthVersion: 1
+  statGrowthVersion: 1
   specialZombiesEnabled: 1
   runnerFromHorde: 2
   bruteFromHorde: 3
@@ -25,6 +26,10 @@ MonoBehaviour:
   runnerLimitCeiling: 12
   bruteLimitIncreasePerHorde: 1
   bruteLimitCeiling: 6
+  healthIncreasePerHorde: 0.08
+  healthMultiplierCeiling: 3
+  runnerSpeedIncreasePerHorde: 0.12
+  runnerSpeedCeiling: 4.8
   runner:
     healthMultiplier: 0.65
     speedMultiplier: 1.45
