@@ -1,0 +1,70 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ab2d1e66c01e5c389a18c18ec3b3be88, type: 3}
+  m_Name: BiteBackRunBalanceSettings
+  m_EditorClassIdentifier: Assembly-CSharp::BiteBack.Prototype.BiteBackRunBalanceSettings
+  hordeTimingVersion: 3
+  initialSpawnDelay: 3
+  firstHordeAt: 45
+  timeBetweenHordes: 45
+  timeBetweenHordesDecrease: 5
+  minimumTimeBetweenHordes: 20
+  hordeDuration: 15
+  hordeDurationIncrease: 5
+  hordeIntervalMultiplier: 0.65
+  extraHordeZombies: 4
+  hordeBatchSize: 2
+  distanceSecondsPerMeter: 0.4
+  maxDistanceBonusSeconds: 25
+  stages:
+  - seconds: 0
+    spawnInterval: 2.8
+    maxAlive: 6
+    zombieHealth: 42
+    zombieSpeed: 1.7
+    zombieDamage: 8
+    attackInterval: 1
+  - seconds: 45
+    spawnInterval: 2.2
+    maxAlive: 10
+    zombieHealth: 48
+    zombieSpeed: 1.95
+    zombieDamage: 8
+    attackInterval: 0.95
+  - seconds: 120
+    spawnInterval: 1.65
+    maxAlive: 16
+    zombieHealth: 56
+    zombieSpeed: 2.25
+    zombieDamage: 10
+    attackInterval: 0.9
+  - seconds: 240
+    spawnInterval: 1.15
+    maxAlive: 22
+    zombieHealth: 64
+    zombieSpeed: 2.55
+    zombieDamage: 10
+    attackInterval: 0.85
+  - seconds: 360
+    spawnInterval: 0.9
+    maxAlive: 28
+    zombieHealth: 72
+    zombieSpeed: 2.8
+    zombieDamage: 12
+    attackInterval: 0.8
+  - seconds: 600
+    spawnInterval: 0.7
+    maxAlive: 28
+    zombieHealth: 84
+    zombieSpeed: 3.1
+    zombieDamage: 12
+    attackInterval: 0.75

@@ -18,7 +18,7 @@ namespace BiteBack.Prototype
         GameObject activeScreen, optionsReturn, modeSelectionReturn;
         readonly List<GameObject> screens = new List<GameObject>();
         readonly List<RectTransform> cards = new List<RectTransform>();
-        Text stats, ammo, notice, menuMoney, bestScore, equipped, armoryMoney, armoryHint;
+        Text stats, ammo, notice, pacingStatus, menuMoney, bestScore, equipped, armoryMoney, armoryHint;
         Text resultScore, resultStats, resultReward, resultWallet, resultStatus, confirmationText, volumeText;
         readonly UIButton[] weaponButtons = new UIButton[3];
         readonly Image[] weaponStripes = new Image[3];
@@ -85,12 +85,14 @@ namespace BiteBack.Prototype
             hud = Full("HUD", safe).gameObject;
             var bar = Box("Top Bar", hud.transform, new Vector2(.5f, 1), Vector2.zero, Vector2.zero, new Color(.03f, .05f, .08f, .8f));
             bar.rectTransform.anchorMin = new Vector2(0, 1); bar.rectTransform.anchorMax = Vector2.one;
-            bar.rectTransform.pivot = new Vector2(.5f, 1); bar.rectTransform.sizeDelta = new Vector2(0, 105);
+            bar.rectTransform.pivot = new Vector2(.5f, 1); bar.rectTransform.sizeDelta = new Vector2(0, 140);
             bar.raycastTarget = false;
             stats = Label("Stats", hud.transform, new Vector2(0, 1), new Vector2(25, -32), new Vector2(1150, 42), 26, TextAnchor.MiddleLeft);
             StretchHudText(stats, -32);
             ammo = Label("Ammo", hud.transform, new Vector2(0, 1), new Vector2(25, -77), new Vector2(1150, 35), 22, TextAnchor.MiddleLeft);
             StretchHudText(ammo, -77);
+            pacingStatus = Label("Run phase", hud.transform, new Vector2(0, 1), new Vector2(25, -119), new Vector2(1150, 32), 20, TextAnchor.MiddleLeft);
+            StretchHudText(pacingStatus, -119);
             Button("PAUZA", hud.transform, new Vector2(1, 1), new Vector2(-90, -50), new Vector2(130, 62), game.PauseRun);
             MoveStick = Stick("RUCH", hud.transform, new Vector2(0, 0), new Vector2(155, 150));
             AimStick = Stick("CEL I OGIEŃ", hud.transform, new Vector2(1, 0), new Vector2(-155, 150));
@@ -187,7 +189,7 @@ namespace BiteBack.Prototype
             TextAt(card, "RUCH I WALKA", 55, 135, 990, 40, 24, Accent);
             TextAt(card, "Lewy joystick: ruch w obu trybach.\nRęczne: prawy joystick celuje i strzela.\nAutomatyczne: broń sama celuje, strzela i przeładowuje.\nTryb wybierasz po GRAJ; zmienisz go też w ustawieniach.\nGranat pozostaje pod przyciskiem.", 55, 190, 990, 160, 25, Color.white);
             TextAt(card, "WYNIK I ROZWÓJ", 55, 365, 990, 40, 24, Accent);
-            TextAt(card, "Zabijaj zombie, łącz trafienia w serie i odkrywaj miasto.\nCo 100 punktów otrzymujesz 1 dolara. Kupuj broń w zbrojowni.\nPo rundzie możesz podwoić dolary, oglądając reklamę.", 55, 415, 990, 125, 25, Color.white);
+            TextAt(card, "Każda horda trwa dłużej, a czas zwykłej pogoni maleje.\nZabijaj zombie, łącz trafienia w serie i odkrywaj miasto.\nCo 100 punktów dostajesz 1 dolara na broń w zbrojowni.\nPo rundzie możesz podwoić dolary, oglądając reklamę.", 55, 415, 990, 125, 25, Color.white);
             TextAt(card, "PC: WASD; w trybie ręcznym także mysz   •   R: przeładuj   •   G: granat\nEsc: pauza / powrót", 55, 550, 990, 55, 20, Muted);
             ButtonAt("POWRÓT", card, 55, 635, 270, 55, ShowMenu, Surface, BiteBackUISound.Back);
         }
@@ -373,7 +375,7 @@ namespace BiteBack.Prototype
         }
         public void ShowMenu() { SelectScreen(menu); RefreshMenu(); }
         public void ShowPause() { SelectScreen(pause); }
-        public void ShowRun() { RefreshControls(); SelectScreen(null); notice.text = ""; nextRefresh = 0; }
+        public void ShowRun() { RefreshControls(); SelectScreen(null); RefreshPacing(); notice.text = ""; nextRefresh = 0; }
         public void RefreshMenu()
         {
             menuMoney.text = "PORTFEL   " + game.Profile.money + " $";
@@ -411,6 +413,29 @@ namespace BiteBack.Prototype
         public void Notice(string text) { notice.text = text; noticeUntil = Time.time + 2.5f; }
         public void FlashDamage() { damageFlash.color = new Color(.9f, .05f, .03f, .25f); }
 
+        void RefreshPacing()
+        {
+            var pacing = game.CurrentPacing;
+            if (pacing.Phase == BiteBackRunPhase.Horde)
+            {
+                pacingStatus.text = "HORDA " + pacing.Wave + " • Pozostało " + PacingTime(pacing.HordeRemaining) +
+                    " • Czas hordy " + PacingTime(pacing.HordeDuration);
+                pacingStatus.color = new Color(1, .52f, .35f);
+            }
+            else
+            {
+                pacingStatus.text = "Horda " + pacing.Wave + " za " + PacingTime(pacing.NextHordeIn) +
+                    " • Potrwa " + PacingTime(pacing.HordeDuration);
+                pacingStatus.color = Muted;
+            }
+        }
+
+        static string PacingTime(float seconds)
+        {
+            int total = (int)Math.Min(int.MaxValue, Math.Ceiling(Math.Max(0, (double)seconds)));
+            return total / 60 + ":" + (total % 60).ToString("00");
+        }
+
         void LateUpdate()
         {
             if (game == null) return;
@@ -423,6 +448,7 @@ namespace BiteBack.Prototype
             nextRefresh = Time.unscaledTime + .15f;
             if (activeScreen == results) RefreshResults();
             if (!game.IsPlaying) return;
+            RefreshPacing();
             int seconds = (int)game.Score.Seconds;
             stats.text = "HP " + game.Player.Health + "/100    Punkty " + game.Score.Total + "    Combo ×" + game.Score.Combo +
                 "    " + seconds / 60 + ":" + (seconds % 60).ToString("00") + "    " + (int)game.Score.MaxDistance + " m";

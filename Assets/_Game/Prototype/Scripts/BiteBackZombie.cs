@@ -8,7 +8,8 @@ namespace BiteBack.Prototype
         CharacterController motor;
         Animator animator;
         BiteBackHitFlash hitFlash;
-        float health, speed, nextAttack;
+        float health, speed, nextAttack, attackInterval;
+        int attackDamage;
         float nextPath, progressCheckAt, recoveringUntil;
         int agentId, routeBias;
         bool dead = true;
@@ -27,12 +28,12 @@ namespace BiteBack.Prototype
             hitFlash.Initialize(transform, game.Feedback.HitFlashMaterial);
             gameObject.SetActive(false);
         }
-        public void Spawn(Vector3 position, int pressure)
+        public void Spawn(Vector3 position, BiteBackSpawnStats stats)
         {
             motor.enabled = false;
             transform.position = position;
-            health = 50 + Mathf.Min(pressure, 12) * 4;
-            speed = Mathf.Min(3.6f, 1.8f + pressure * .1f);
+            health = stats.Health; speed = stats.Speed;
+            attackDamage = stats.Damage; attackInterval = stats.AttackInterval;
             nextAttack = 0; dead = false; waypoint = position;
             nextPath = 0; recoveringUntil = 0; routeBias = agentId;
             progressAnchor = position; progressCheckAt = Time.time + .8f + agentId * .01f;
@@ -59,8 +60,8 @@ namespace BiteBack.Prototype
                 Face(delta, dt);
                 if (Time.time >= nextAttack)
                 {
-                    nextAttack = Time.time + .9f;
-                    game.Player.TakeDamage(10);
+                    nextAttack = Time.time + attackInterval;
+                    game.Player.TakeDamage(attackDamage);
                 }
                 progressAnchor = position; progressCheckAt = Time.time + .8f;
                 Animate(0);

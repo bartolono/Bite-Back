@@ -20,6 +20,7 @@ namespace BiteBack.Prototype
         public BiteBackCombatFeedback Feedback { get; private set; }
         public BiteBackAutoAim AutoAim { get; private set; }
         public BiteBackPreferences Preferences { get; private set; }
+        public BiteBackRunPacing CurrentPacing { get; private set; }
         public bool IsTransitioning { get; private set; }
         public RunScore Score { get; private set; } = new RunScore();
         public LocalProfile Profile { get; private set; }
@@ -34,7 +35,8 @@ namespace BiteBack.Prototype
         Pickup[] pickups;
         Transform actors, effects;
         int traceIndex, previousSleep;
-        float nextSpawn;
+        BiteBackRunBalanceSettings runBalanceSettings;
+        BiteBackRunDirector runDirector;
         bool initialized;
         string currentRunId;
 
@@ -58,6 +60,7 @@ namespace BiteBack.Prototype
                 { Debug.LogError("Bite Back: brakuje definicji broni nr " + i, this); enabled = false; return; }
             Preferences = new BiteBackPreferences();
             Preferences.Load();
+            runBalanceSettings = Resources.Load<BiteBackRunBalanceSettings>("BiteBackRunBalanceSettings");
             previousSleep = Screen.sleepTimeout;
             Screen.sleepTimeout = SleepTimeout.NeverSleep;
             Time.timeScale = 1;
@@ -143,7 +146,9 @@ namespace BiteBack.Prototype
             foreach (var p in pickups) { p.active = false; p.view.SetActive(false); }
             RebuildWorld();
             Score = new RunScore(); LastReward = 0;
-            Grenades = 2; nextSpawn = 2;
+            Grenades = 2;
+            runDirector = new BiteBackRunDirector(runBalanceSettings == null ? null : runBalanceSettings.CreateBalance());
+            CurrentPacing = runDirector.Evaluate(0, 0, enemies.Length);
             Player.ResetPlayer(settings.weapons[Profile.selected]);
             World.UpdateTarget(Player.transform.position);
             for (int i = 0; i < 12; i++)
@@ -168,24 +173,13 @@ namespace BiteBack.Prototype
             Vector3 position = Player.transform.position;
             Score.Advance(Time.deltaTime, new Vector2(position.x, position.z).magnitude);
             World.UpdateTarget(position);
-            int pressure = Mathf.Min(15, 1 + (int)Score.Seconds / 25 + (int)Score.MaxDistance / 25);
-            if (Score.Seconds >= nextSpawn)
-            {
-                nextSpawn = (float)Score.Seconds + Mathf.Max(.4f, 1.25f - pressure * .07f);
-                foreach (var enemy in enemies)
-                {
-                    if (enemy.gameObject.activeSelf) continue;
-                    for (int attempt = 0; attempt < 8; attempt++)
-                    {
-                        Vector3 point;
-                        if (!World.RandomFree(position, 16, 35, sceneCamera, out point)) break;
-                        if (!FreeZombieSpawn(point)) continue;
-                        enemy.Spawn(point, pressure);
-                        break;
-                    }
-                    break;
-                }
-            }
+            var previousPacing = CurrentPacing;
+            var plan = runDirector.Tick(Score.Seconds, Score.MaxDistance, CountLivingZombies(), enemies.Length);
+            CurrentPacing = plan.Pacing;
+            if (CurrentPacing.Phase == BiteBackRunPhase.Horde &&
+                (previousPacing.Phase != BiteBackRunPhase.Horde || previousPacing.Wave != CurrentPacing.Wave))
+                UI.Notice("Nadciąga horda " + CurrentPacing.Wave + "!");
+            SpawnEnemies(plan, position);
             foreach (var pickup in pickups)
             {
                 if (!pickup.active) continue;
@@ -202,6 +196,34 @@ namespace BiteBack.Prototype
             }
         }
         void LateUpdate() { if (initialized) PositionCamera(false); }
+        int CountLivingZombies()
+        {
+            int count = 0;
+            foreach (var enemy in enemies) if (enemy.IsAlive) count++;
+            return count;
+        }
+        void SpawnEnemies(BiteBackSpawnPlan plan, Vector3 position)
+        {
+            for (int i = 0; i < plan.Count; i++)
+            {
+                BiteBackZombie available = null;
+                foreach (var enemy in enemies)
+                    if (!enemy.gameObject.activeSelf) { available = enemy; break; }
+                if (available == null) return;
+                bool spawned = false;
+                for (int attempt = 0; attempt < 8; attempt++)
+                {
+                    Vector3 point;
+                    if (!World.RandomFree(position, 16, 35, sceneCamera, out point)) break;
+                    if (!FreeZombieSpawn(point)) continue;
+                    available.Spawn(point, plan.Pacing.Zombie);
+                    spawned = true;
+                    break;
+                }
+                // Failed placements expire; they cannot accumulate into a later burst.
+                if (!spawned) return;
+            }
+        }
         bool FreeZombieSpawn(Vector3 point)
         {
             foreach (var enemy in enemies)
