@@ -142,15 +142,20 @@ namespace BiteBack.Prototype.Editor
 
         static void CheckActorSize(Transform actor)
         {
-            Transform body = null;
-            foreach (Transform child in actor)
-                if (child.Find("Normalized Size") != null) { body = child; break; }
+            Transform body = actor.Find("Zombie Appearance");
+            if (body == null)
+                foreach (Transform child in actor)
+                    if (child.Find("Normalized Size") != null) { body = child; break; }
             if (body == null) body = actor.Find("Character placeholder");
             Bounds bounds;
             if (body == null || !BiteBackVisuals.GeometryBounds(body, out bounds))
             { Debug.LogError("Bite Back: nie mozna zmierzyc " + actor.name, actor); return; }
-            string message = "Bite Back: " + actor.name + " - wysokosc samej postaci " + bounds.size.y.ToString("F2") + " m (oczekiwane ok. 1.65 m; bron pominieta).";
-            if (bounds.size.y < 1.1f || bounds.size.y > 2.3f) Debug.LogError(message, actor);
+            var zombie = actor.GetComponent<BiteBackZombie>();
+            float expected = zombie == null ? 1.65f : zombie.ExpectedVisualHeight;
+            float height = bounds.size.y * Mathf.Abs(body.lossyScale.y);
+            string message = "Bite Back: " + actor.name + " - wysokosc samej postaci " + height.ToString("F2") +
+                " m (oczekiwane ok. " + expected.ToString("F2") + " m; bron pominieta).";
+            if (height < expected * .67f || height > expected * 1.4f) Debug.LogError(message, actor);
             else Debug.Log(message, actor);
         }
 

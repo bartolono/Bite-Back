@@ -27,14 +27,14 @@ namespace BiteBack.Prototype
                 MaxDistance = Math.Max(MaxDistance, Math.Max(0, distance));
         }
 
-        public void RegisterKill()
+        public void RegisterKill(int basePoints = 10)
         {
             if (Finished) return;
             if (sinceKill > 3) Streak = 0;
             Streak++;
             sinceKill = 0;
             Kills++;
-            KillPoints += 10 * Combo;
+            KillPoints += Math.Max(1, Math.Min(100, basePoints)) * Combo;
             BestCombo = Math.Max(BestCombo, Combo);
         }
 

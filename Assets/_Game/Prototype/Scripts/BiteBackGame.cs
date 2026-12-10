@@ -37,6 +37,9 @@ namespace BiteBack.Prototype
         int traceIndex, previousSleep;
         BiteBackRunBalanceSettings runBalanceSettings;
         BiteBackRunDirector runDirector;
+        BiteBackZombieTypesSettings zombieTypesSettings;
+        BiteBackZombieTypeDirector zombieTypeDirector;
+        Material runnerMaterial, bruteMaterial;
         bool initialized;
         string currentRunId;
 
@@ -61,6 +64,7 @@ namespace BiteBack.Prototype
             Preferences = new BiteBackPreferences();
             Preferences.Load();
             runBalanceSettings = Resources.Load<BiteBackRunBalanceSettings>("BiteBackRunBalanceSettings");
+            zombieTypesSettings = Resources.Load<BiteBackZombieTypesSettings>("BiteBackZombieTypesSettings");
             previousSleep = Screen.sleepTimeout;
             Screen.sleepTimeout = SleepTimeout.NeverSleep;
             Time.timeScale = 1;
@@ -90,6 +94,9 @@ namespace BiteBack.Prototype
             Player.transform.SetParent(actors);
             Player.Initialize(this);
             Player.ResetPlayer(settings.weapons[Profile.selected]);
+            // Shared by the whole pool, created once and released with the game.
+            runnerMaterial = CreateZombieMaterial("Runner", new Color(1, .6f, .22f));
+            bruteMaterial = CreateZombieMaterial("Brute", new Color(.73f, .43f, 1));
             enemies = new BiteBackZombie[Mathf.Clamp(settings.maxZombies, 1, 40)];
             for (int i = 0; i < enemies.Length; i++)
             {
@@ -148,6 +155,7 @@ namespace BiteBack.Prototype
             Score = new RunScore(); LastReward = 0;
             Grenades = 2;
             runDirector = new BiteBackRunDirector(runBalanceSettings == null ? null : runBalanceSettings.CreateBalance());
+            zombieTypeDirector = new BiteBackZombieTypeDirector(zombieTypesSettings == null ? null : zombieTypesSettings.CreateConfig());
             CurrentPacing = runDirector.Evaluate(0, 0, enemies.Length);
             Player.ResetPlayer(settings.weapons[Profile.selected]);
             World.UpdateTarget(Player.transform.position);
@@ -204,6 +212,14 @@ namespace BiteBack.Prototype
         }
         void SpawnEnemies(BiteBackSpawnPlan plan, Vector3 position)
         {
+            if (plan.Count <= 0) return;
+            int livingRunners = 0, livingBrutes = 0;
+            foreach (var enemy in enemies)
+            {
+                if (!enemy.IsAlive) continue;
+                if (enemy.Type == BiteBackZombieType.Runner) livingRunners++;
+                else if (enemy.Type == BiteBackZombieType.Brute) livingBrutes++;
+            }
             for (int i = 0; i < plan.Count; i++)
             {
                 BiteBackZombie available = null;
@@ -216,7 +232,13 @@ namespace BiteBack.Prototype
                     Vector3 point;
                     if (!World.RandomFree(position, 16, 35, sceneCamera, out point)) break;
                     if (!FreeZombieSpawn(point)) continue;
-                    available.Spawn(point, plan.Pacing.Zombie);
+                    var type = zombieTypeDirector.Select(plan.Pacing, livingRunners, livingBrutes, UnityEngine.Random.value);
+                    available.Spawn(point, zombieTypeDirector.CreateSpawn(type, plan.Pacing.Zombie));
+                    if (type == BiteBackZombieType.Runner) livingRunners++;
+                    else if (type == BiteBackZombieType.Brute) livingBrutes++;
+                    if (zombieTypeDirector.MarkSpawned(type))
+                        UI.Notice(type == BiteBackZombieType.Runner ?
+                            "Biegacz — szybki, ale mniej wytrzymały!" : "Twardziel — wolny, wytrzymały i mocno uderza!");
                     spawned = true;
                     break;
                 }
@@ -239,10 +261,23 @@ namespace BiteBack.Prototype
             Vector3 destination = Player.transform.position + Vector3.up * .8f - sceneCamera.transform.forward * 32;
             sceneCamera.transform.position = instant ? destination : Vector3.Lerp(sceneCamera.transform.position, destination, 1 - Mathf.Exp(-10 * Time.unscaledDeltaTime));
         }
-        public void ZombieKilled(Vector3 position)
+        internal Material ZombieMaterial(BiteBackZombieType type)
+        {
+            return type == BiteBackZombieType.Runner ? runnerMaterial :
+                type == BiteBackZombieType.Brute ? bruteMaterial : settings.zombieMaterial;
+        }
+        Material CreateZombieMaterial(string name, Color color)
+        {
+            if (settings.zombieMaterial == null) return null;
+            var material = new Material(settings.zombieMaterial) { name = "Bite Back " + name };
+            if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", color);
+            if (material.HasProperty("_Color")) material.SetColor("_Color", color);
+            return material;
+        }
+        public void ZombieKilled(Vector3 position, int points = 10)
         {
             if (!IsPlaying) return;
-            Score.RegisterKill();
+            Score.RegisterKill(points);
             Feedback.ZombieDied(position);
             if (UnityEngine.Random.value < .16f) AddPickup(new Vector3(position.x, 0, position.z), UnityEngine.Random.Range(0, 3));
         }
@@ -398,6 +433,8 @@ namespace BiteBack.Prototype
         void OnApplicationFocus(bool focus) { if (initialized && !focus) PauseRun(); }
         void OnDestroy()
         {
+            if (runnerMaterial != null) Destroy(runnerMaterial);
+            if (bruteMaterial != null) Destroy(bruteMaterial);
             Time.timeScale = 1;
             if (initialized) { Screen.sleepTimeout = previousSleep; SaveProfile(); }
         }

@@ -13,21 +13,33 @@ namespace BiteBack.Prototype
         public void Initialize(Transform body, Material flashMaterial)
         {
             Restore();
-            if (flashMaterial == null) return;
             renderers = body.GetComponentsInChildren<Renderer>(true);
             original = new Material[renderers.Length][];
-            bright = new Material[renderers.Length][];
+            bright = flashMaterial == null ? null : new Material[renderers.Length][];
             for (int i = 0; i < renderers.Length; i++)
             {
                 original[i] = renderers[i].sharedMaterials;
+                if (bright == null) continue;
                 bright[i] = new Material[original[i].Length];
                 for (int j = 0; j < bright[i].Length; j++) bright[i][j] = flashMaterial;
             }
         }
 
+        // A pooled body can change type. Update the cached restore palette without creating new arrays.
+        public void SetBaseMaterial(Material material)
+        {
+            Restore();
+            if (renderers == null || material == null) return;
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                for (int j = 0; j < original[i].Length; j++) original[i][j] = material;
+                if (renderers[i] != null) renderers[i].sharedMaterials = original[i];
+            }
+        }
+
         public void Flash(float seconds)
         {
-            if (renderers == null || !isActiveAndEnabled) return;
+            if (bright == null || !isActiveAndEnabled) return;
             until = Time.time + Mathf.Clamp(seconds, .03f, .15f);
             if (flashing) return;
             flashing = true;

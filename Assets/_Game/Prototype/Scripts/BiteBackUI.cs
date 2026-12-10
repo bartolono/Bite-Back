@@ -189,7 +189,7 @@ namespace BiteBack.Prototype
             TextAt(card, "RUCH I WALKA", 55, 135, 990, 40, 24, Accent);
             TextAt(card, "Lewy joystick: ruch w obu trybach.\nRęczne: prawy joystick celuje i strzela.\nAutomatyczne: broń sama celuje, strzela i przeładowuje.\nTryb wybierasz po GRAJ; zmienisz go też w ustawieniach.\nGranat pozostaje pod przyciskiem.", 55, 190, 990, 160, 25, Color.white);
             TextAt(card, "WYNIK I ROZWÓJ", 55, 365, 990, 40, 24, Accent);
-            TextAt(card, "Każda horda trwa dłużej, a czas zwykłej pogoni maleje.\nZabijaj zombie, łącz trafienia w serie i odkrywaj miasto.\nCo 100 punktów dostajesz 1 dolara na broń w zbrojowni.\nPo rundzie możesz podwoić dolary, oglądając reklamę.", 55, 415, 990, 125, 25, Color.white);
+            TextAt(card, "Każda horda trwa dłużej, a czas zwykłej pogoni maleje.\nZombie: zwykły • pomarańczowy biegacz • fioletowy twardziel.\nZabijaj zombie, łącz trafienia w serie i odkrywaj miasto.\nCo 100 punktów dostajesz 1 dolara na broń w zbrojowni.\nPo rundzie możesz podwoić dolary, oglądając reklamę.", 55, 415, 990, 130, 22, Color.white);
             TextAt(card, "PC: WASD; w trybie ręcznym także mysz   •   R: przeładuj   •   G: granat\nEsc: pauza / powrót", 55, 550, 990, 55, 20, Muted);
             ButtonAt("POWRÓT", card, 55, 635, 270, 55, ShowMenu, Surface, BiteBackUISound.Back);
         }

@@ -1,0 +1,42 @@
+using UnityEditor;
+using UnityEngine;
+
+namespace BiteBack.Prototype.Editor
+{
+    public static class BiteBackZombieTypesSetup
+    {
+        const string Folder = "Assets/_Game/Prototype/Resources";
+        const string Path = Folder + "/BiteBackZombieTypesSettings.asset";
+
+        [MenuItem("Bite Back/11 Configure Zombie Types")]
+        public static void Configure()
+        {
+            if (!AssetDatabase.IsValidFolder(Folder)) AssetDatabase.CreateFolder("Assets/_Game/Prototype", "Resources");
+            var settings = AssetDatabase.LoadAssetAtPath<BiteBackZombieTypesSettings>(Path);
+            if (settings == null)
+            {
+                settings = ScriptableObject.CreateInstance<BiteBackZombieTypesSettings>();
+                AssetDatabase.CreateAsset(settings, Path);
+                AssetDatabase.SaveAssets();
+            }
+            if (settings.NeedsLimitGrowthUpgrade)
+            {
+                Undo.RecordObject(settings, "Upgrade zombie population growth");
+                settings.UpgradeLimitGrowth();
+                EditorUtility.SetDirty(settings);
+                AssetDatabase.SaveAssets();
+            }
+            Selection.activeObject = settings;
+            EditorGUIUtility.PingObject(settings);
+            Debug.Log("Bite Back: typy zombie gotowe. Biegacz od hordy " + settings.runnerFromHorde +
+                ", twardziel od hordy " + settings.bruteFromHorde +
+                ". Limity startowe: " + settings.maxRunners + " / " + settings.maxBrutes +
+                ", przyrost na hordę: +" + settings.runnerLimitIncreasePerHorde + " / +" + settings.bruteLimitIncreasePerHorde +
+                ", maksima: " + settings.runnerLimitCeiling + " / " + settings.bruteLimitCeiling +
+                ". Zmieniaj wartości poza Play; nowa runda pobierze nowy balans.", settings);
+        }
+
+        [MenuItem("Bite Back/11 Configure Zombie Types", true)]
+        public static bool CanConfigure() { return !EditorApplication.isPlayingOrWillChangePlaymode; }
+    }
+}

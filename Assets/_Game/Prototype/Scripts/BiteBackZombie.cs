@@ -8,12 +8,15 @@ namespace BiteBack.Prototype
         CharacterController motor;
         Animator animator;
         BiteBackHitFlash hitFlash;
+        Transform visualRoot;
         float health, speed, nextAttack, attackInterval;
-        int attackDamage;
+        int attackDamage, killPoints;
         float nextPath, progressCheckAt, recoveringUntil;
         int agentId, routeBias;
         bool dead = true;
         Vector3 waypoint, progressAnchor;
+        public BiteBackZombieType Type { get; private set; }
+        public float ExpectedVisualHeight { get; private set; } = 1.65f;
         public bool IsAlive { get { return !dead && isActiveAndEnabled && motor != null && motor.enabled; } }
         public void Initialize(BiteBackGame owner, int index)
         {
@@ -23,21 +26,34 @@ namespace BiteBack.Prototype
             motor.height = 1.6f; motor.radius = .3f;
             motor.center = Vector3.up * .8f;
             motor.stepOffset = .15f; motor.skinWidth = .025f;
-            animator = BiteBackVisuals.Character(transform, game.settings, game.settings.zombieMaterial);
+            // Scale a non-animated wrapper; preserve the repaired FBX rig and normalization.
+            visualRoot = new GameObject("Zombie Appearance").transform;
+            visualRoot.SetParent(transform, false);
+            animator = BiteBackVisuals.Character(visualRoot, game.settings, game.settings.zombieMaterial);
             hitFlash = gameObject.AddComponent<BiteBackHitFlash>();
-            hitFlash.Initialize(transform, game.Feedback.HitFlashMaterial);
+            hitFlash.Initialize(visualRoot, game.Feedback.HitFlashMaterial);
             gameObject.SetActive(false);
         }
-        public void Spawn(Vector3 position, BiteBackSpawnStats stats)
+        public void Spawn(Vector3 position, BiteBackZombieSpawn spawn)
         {
             motor.enabled = false;
             transform.position = position;
+            Type = spawn.Type; killPoints = spawn.KillPoints;
+            ExpectedVisualHeight = 1.65f * spawn.HeightScale;
+            visualRoot.localScale = new Vector3(spawn.WidthScale, spawn.HeightScale, spawn.WidthScale);
+            motor.height = 1.6f * spawn.HeightScale;
+            motor.center = Vector3.up * (motor.height * .5f);
+            motor.radius = spawn.CollisionRadius;
+            var stats = spawn.Stats;
             health = stats.Health; speed = stats.Speed;
             attackDamage = stats.Damage; attackInterval = stats.AttackInterval;
             nextAttack = 0; dead = false; waypoint = position;
             nextPath = 0; recoveringUntil = 0; routeBias = agentId;
             progressAnchor = position; progressCheckAt = Time.time + .8f + agentId * .01f;
             ResetCombatFeedback();
+            hitFlash.SetBaseMaterial(game.ZombieMaterial(Type));
+            if (animator != null)
+                animator.speed = Type == BiteBackZombieType.Runner ? 1.2f : Type == BiteBackZombieType.Brute ? .85f : 1;
             gameObject.SetActive(true);
             motor.enabled = true;
             // Separation handles the crowd. Keep collisions with the player and city intact.
@@ -125,7 +141,7 @@ namespace BiteBack.Prototype
             if (health > 0) { hitFlash.Flash(game.Feedback.HitFlashSeconds); return; }
             dead = true;
             motor.enabled = false;
-            game.ZombieKilled(transform.position);
+            game.ZombieKilled(transform.position, killPoints);
             gameObject.SetActive(false);
         }
         public void Damage(float amount, Vector3 point, Vector3 normal)
