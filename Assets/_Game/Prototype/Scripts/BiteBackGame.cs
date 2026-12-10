@@ -28,6 +28,7 @@ namespace BiteBack.Prototype
         public int Seed { get; private set; }
         const string SaveKey = "BiteBack.Prototype.Profile.v1";
         BiteBackZombie[] enemies;
+        internal BiteBackZombie[] Zombies { get { return enemies; } }
         LineRenderer[] tracers;
         float[] tracerUntil;
         Pickup[] pickups;
@@ -91,7 +92,7 @@ namespace BiteBack.Prototype
             {
                 enemies[i] = new GameObject("Zombie " + i).AddComponent<BiteBackZombie>();
                 enemies[i].transform.SetParent(actors);
-                enemies[i].Initialize(this);
+                enemies[i].Initialize(this, i);
             }
             AutoAim = new BiteBackAutoAim(this, enemies);
             tracers = new LineRenderer[64]; tracerUntil = new float[64];
@@ -174,8 +175,14 @@ namespace BiteBack.Prototype
                 foreach (var enemy in enemies)
                 {
                     if (enemy.gameObject.activeSelf) continue;
-                    Vector3 point;
-                    if (World.RandomFree(position, 16, 35, sceneCamera, out point)) enemy.Spawn(point, pressure);
+                    for (int attempt = 0; attempt < 8; attempt++)
+                    {
+                        Vector3 point;
+                        if (!World.RandomFree(position, 16, 35, sceneCamera, out point)) break;
+                        if (!FreeZombieSpawn(point)) continue;
+                        enemy.Spawn(point, pressure);
+                        break;
+                    }
                     break;
                 }
             }
@@ -195,6 +202,16 @@ namespace BiteBack.Prototype
             }
         }
         void LateUpdate() { if (initialized) PositionCamera(false); }
+        bool FreeZombieSpawn(Vector3 point)
+        {
+            foreach (var enemy in enemies)
+            {
+                if (!enemy.IsAlive) continue;
+                Vector3 delta = enemy.transform.position - point; delta.y = 0;
+                if (delta.sqrMagnitude < 1f) return false;
+            }
+            return true;
+        }
         void PositionCamera(bool instant)
         {
             Vector3 destination = Player.transform.position + Vector3.up * .8f - sceneCamera.transform.forward * 32;

@@ -5,9 +5,11 @@ namespace BiteBack.Prototype
     public sealed class BiteBackWorld : MonoBehaviour
     {
         public CityGrid Grid { get; private set; }
+        public BiteBackNavigation Navigation { get; private set; }
         public void Generate(int seed, BiteBackSettings settings)
         {
             Grid = new CityGrid(seed);
+            Navigation = new BiteBackNavigation(Grid);
             var rng = new System.Random(seed ^ 12345);
             float size = CityGrid.Size * CityGrid.CellSize;
             BiteBackVisuals.Primitive("Pavement", PrimitiveType.Cube, transform,
@@ -83,13 +85,11 @@ namespace BiteBack.Prototype
             Mathf.FloorToInt(p.z / CityGrid.CellSize + CityGrid.Size / 2 + .5f)); }
         public void UpdateTarget(Vector3 player)
         { var c = Cell(player); Grid.RebuildDistances(c.x, c.y); }
-        public Vector3 NextWaypoint(Vector3 from, Vector3 player)
+        public Vector3 NextWaypoint(Vector3 from, Vector3 player, int routeBias = 0, bool recenter = false)
         {
-            var c = Cell(from);
-            var goal = Cell(player);
-            if (c == goal) return new Vector3(player.x, 0, player.z);
-            int x, z;
-            return Grid.NextCell(c.x, c.y, out x, out z) ? Position(x, z) : new Vector3(from.x, 0, from.z);
+            BiteBackNavPoint point;
+            return Navigation.TryWaypoint(new BiteBackNavPoint(from.x, from.z), new BiteBackNavPoint(player.x, player.z),
+                routeBias, recenter, out point) ? new Vector3(point.X, 0, point.Z) : new Vector3(from.x, 0, from.z);
         }
         public bool RandomFree(Vector3 origin, float minDistance, float maxDistance, Camera hiddenFrom, out Vector3 point)
         {
