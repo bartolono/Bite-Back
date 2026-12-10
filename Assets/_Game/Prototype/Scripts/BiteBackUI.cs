@@ -21,6 +21,9 @@ namespace BiteBack.Prototype
         Text stats, ammo, notice, pacingStatus, menuMoney, bestScore, equipped, armoryMoney, armoryHint;
         Text resultScore, resultStats, resultReward, resultWallet, resultStatus, confirmationText, volumeText;
         readonly UIButton[] weaponButtons = new UIButton[3];
+        readonly UIButton[] upgradeButtons = new UIButton[3];
+        readonly Text[] weaponLevels = new Text[3], weaponCurrentStats = new Text[3], weaponNextStats = new Text[3];
+        readonly BiteBackUpgradeOffer[] upgradeOffers = new BiteBackUpgradeOffer[3];
         readonly Image[] weaponStripes = new Image[3];
         UIButton rewardButton, fps30, fps60, fireManual, fireAutomatic, reloadButton, grenadeButton;
         Text fireModeHelp, automaticLabel, modeSelectionHint;
@@ -138,25 +141,26 @@ namespace BiteBack.Prototype
         void BuildArmory()
         {
             armory = Panel("Armory");
-            Transform card = Card(armory.transform, 1260, 700);
+            Transform card = Card(armory.transform, 1260, 800);
             TextAt(card, "ZBROJOWNIA", 50, 35, 750, 70, 44, Color.white, FontStyle.Bold);
             armoryMoney = TextAt(card, "", 870, 48, 340, 45, 28, Gold);
             for (int i = 0; i < 3; i++)
             {
                 int index = i;
                 var weapon = game.settings.weapons[i];
-                var tile = BoxAt("Weapon " + i, card, 50 + i * 390, 140, 370, 365, Surface);
+                var tile = BoxAt("Weapon " + i, card, 50 + i * 390, 125, 370, 515, Surface);
                 weaponStripes[i] = BoxAt("Selected stripe", tile.transform, 0, 0, 370, 5, Muted);
-                TextAt(tile.transform, "0" + (i + 1), 24, 22, 320, 35, 20, Accent);
-                TextAt(tile.transform, weapon.title, 24, 65, 322, 60, 30, Color.white, FontStyle.Bold);
-                string damage = weapon.pellets > 1 ? weapon.damage.ToString("0.#") + " × " + weapon.pellets : weapon.damage.ToString("0.#");
-                TextAt(tile.transform, "Obrażenia: " + damage + "\nMagazynek: " + weapon.magazine +
-                    "\nPrzeładowanie: " + weapon.reloadSeconds.ToString("0.#") + " s", 24, 145, 322, 110, 23, Muted);
-                weaponButtons[i] = ButtonAt("", tile.transform, 24, 285, 322, 60, () => game.SelectWeapon(index), Accent);
+                weaponLevels[i] = TextAt(tile.transform, "", 24, 20, 322, 30, 20, Accent);
+                TextAt(tile.transform, weapon.title, 24, 58, 322, 45, 28, Color.white, FontStyle.Bold);
+                weaponCurrentStats[i] = TextAt(tile.transform, "", 24, 120, 322, 100, 22, Muted);
+                weaponNextStats[i] = TextAt(tile.transform, "", 24, 235, 322, 80, 21, Gold);
+                weaponButtons[i] = ButtonAt("", tile.transform, 24, 340, 322, 60, () => game.SelectWeapon(index), Surface);
+                upgradeButtons[i] = ButtonAt("", tile.transform, 24, 417, 322, 66,
+                    () => game.UpgradeWeapon(upgradeOffers[index]), Accent);
             }
-            armoryHint = TextAt(card, "Wybierz broń na następną rundę.", 50, 525, 1160, 65, 23, Muted);
-            ButtonAt("POWRÓT", card, 50, 615, 260, 58, ShowMenu, Surface, BiteBackUISound.Back);
-            ButtonAt("GRAJ", card, 870, 615, 340, 58, ShowModeSelection, Accent);
+            armoryHint = TextAt(card, "", 50, 660, 1160, 48, 22, Muted);
+            ButtonAt("POWRÓT", card, 50, 730, 260, 58, ShowMenu, Surface, BiteBackUISound.Back);
+            ButtonAt("GRAJ", card, 870, 730, 340, 58, ShowModeSelection, Accent);
         }
 
         void BuildOptions()
@@ -189,7 +193,7 @@ namespace BiteBack.Prototype
             TextAt(card, "RUCH I WALKA", 55, 135, 990, 40, 24, Accent);
             TextAt(card, "Lewy joystick: ruch w obu trybach.\nRęczne: prawy joystick celuje i strzela.\nAutomatyczne: broń sama celuje, strzela i przeładowuje.\nTryb wybierasz po GRAJ; zmienisz go też w ustawieniach.\nGranat pozostaje pod przyciskiem.", 55, 190, 990, 160, 25, Color.white);
             TextAt(card, "WYNIK I ROZWÓJ", 55, 365, 990, 40, 24, Accent);
-            TextAt(card, "Każda horda trwa dłużej, a czas zwykłej pogoni maleje.\nZombie: zwykły • pomarańczowy biegacz • fioletowy twardziel.\nZabijaj zombie, łącz trafienia w serie i odkrywaj miasto.\nCo 100 punktów dostajesz 1 dolara na broń w zbrojowni.\nPo rundzie możesz podwoić dolary, oglądając reklamę.", 55, 415, 990, 130, 22, Color.white);
+            TextAt(card, "Każda horda trwa dłużej, a czas zwykłej pogoni maleje.\nZombie: zwykły • pomarańczowy biegacz • fioletowy twardziel.\nZabijaj zombie, łącz trafienia w serie i odkrywaj miasto.\n100 punktów = 1 dolar na bronie i ich trwałe ulepszenia.\nPo rundzie możesz podwoić dolary, oglądając reklamę.", 55, 415, 990, 130, 22, Color.white);
             TextAt(card, "PC: WASD; w trybie ręcznym także mysz   •   R: przeładuj   •   G: granat\nEsc: pauza / powrót", 55, 550, 990, 55, 20, Muted);
             ButtonAt("POWRÓT", card, 55, 635, 270, 55, ShowMenu, Surface, BiteBackUISound.Back);
         }
@@ -380,7 +384,8 @@ namespace BiteBack.Prototype
         {
             menuMoney.text = "PORTFEL   " + game.Profile.money + " $";
             bestScore.text = "Rekord: " + game.Profile.bestScore + " pkt";
-            equipped.text = "Wyposażenie: " + game.settings.weapons[game.Profile.selected].title;
+            equipped.text = "Wyposażenie: " + game.settings.weapons[game.Profile.selected].title + "  •  " +
+                game.WeaponUpgrades.LevelOf(game.Profile, game.Profile.selected) + "/" + BiteBackWeaponUpgradeRules.MaxLevel;
             armoryMoney.text = game.Profile.money + " $";
             for (int i = 0; i < 3; i++)
             {
@@ -389,10 +394,40 @@ namespace BiteBack.Prototype
                 Caption(weaponButtons[i], owned ? (selected ? "WYBRANA" : "WYBIERZ") : "KUP ZA " + game.settings.weapons[i].price + " $");
                 weaponButtons[i].interactable = !selected;
                 weaponStripes[i].color = selected ? Accent : Muted;
+                var offer = game.WeaponUpgrades.Quote(game.Profile, i);
+                upgradeOffers[i] = offer;
+                var current = game.WeaponAtLevel(i, offer.Level);
+                weaponLevels[i].text = owned ? "ULEPSZENIA " + offer.Level + "/" + BiteBackWeaponUpgradeRules.MaxLevel : "ZABLOKOWANA";
+                weaponCurrentStats[i].text = "Obrażenia: " + WeaponDamage(current) + "\nMagazynek: " + current.magazine +
+                    "\nPrzeładowanie: " + current.reloadSeconds.ToString("0.00") + " s";
+                upgradeButtons[i].interactable = offer.State == BiteBackUpgradeState.Ready;
+                if (!owned)
+                {
+                    weaponNextStats[i].text = "Kup broń, aby odblokować\n5 trwałych ulepszeń.";
+                    Caption(upgradeButtons[i], "NAJPIERW KUP BROŃ");
+                }
+                else if (offer.State == BiteBackUpgradeState.Maximum)
+                {
+                    weaponNextStats[i].text = "Wszystkie ulepszenia kupione.\nBroń gotowa do walki!";
+                    Caption(upgradeButtons[i], "MAKSYMALNY POZIOM");
+                }
+                else
+                {
+                    var next = game.WeaponAtLevel(i, offer.Level + 1);
+                    weaponNextStats[i].text = "Następne ulepszenie " + (offer.Level + 1) + "/" + BiteBackWeaponUpgradeRules.MaxLevel +
+                        "\nObrażenia: " + current.damage.ToString("0.#") + " → " + next.damage.ToString("0.#") +
+                        (current.pellets > 1 ? " / śrut" : "") + "\nPrzeład.: " + current.reloadSeconds.ToString("0.00") +
+                        " → " + next.reloadSeconds.ToString("0.00") + " s";
+                    Caption(upgradeButtons[i], "ULEPSZ ZA " + offer.Cost + " $" +
+                        (offer.State == BiteBackUpgradeState.NotEnoughMoney ? "\nBrakuje " + (offer.Cost - game.Profile.money) + " $" : ""));
+                }
             }
-            armoryHint.text = "Wybierz broń na następną rundę.";
+            armoryHint.text = "Ulepszenia są trwałe i działają w obu trybach. Płacisz dolarami zdobytymi w grze.";
         }
-        public void MenuMessage(string text) { armoryHint.text = text; menuAudio.Play(BiteBackUISound.Error); }
+        static string WeaponDamage(WeaponSpec weapon)
+        { return weapon.damage.ToString("0.#") + (weapon.pellets > 1 ? " × " + weapon.pellets : ""); }
+        public void MenuMessage(string text, bool success = false)
+        { armoryHint.text = text; menuAudio.Play(success ? BiteBackUISound.Confirm : BiteBackUISound.Error); }
         public void ShowResults() { resultMessage = ""; SelectScreen(results); RefreshResults(); }
         public void ResultMessage(string text) { resultMessage = text; }
         public void RefreshResults()

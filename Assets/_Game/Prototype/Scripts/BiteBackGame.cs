@@ -24,6 +24,7 @@ namespace BiteBack.Prototype
         public bool IsTransitioning { get; private set; }
         public RunScore Score { get; private set; } = new RunScore();
         public LocalProfile Profile { get; private set; }
+        public BiteBackWeaponUpgradeRules WeaponUpgrades { get; private set; }
         public int Grenades { get; private set; }
         public int LastReward { get; private set; }
         public int Seed { get; private set; }
@@ -35,6 +36,7 @@ namespace BiteBack.Prototype
         Pickup[] pickups;
         Transform actors, effects;
         int traceIndex, previousSleep;
+        int lastWeaponUpgradeFrame = -1;
         BiteBackRunBalanceSettings runBalanceSettings;
         BiteBackRunDirector runDirector;
         BiteBackZombieTypesSettings zombieTypesSettings;
@@ -72,6 +74,8 @@ namespace BiteBack.Prototype
             catch (Exception) { Profile = null; }
             if (Profile == null) Profile = new LocalProfile();
             Profile.Sanitize();
+            var upgradeSettings = Resources.Load<BiteBackWeaponUpgradeSettings>("BiteBackWeaponUpgradeSettings");
+            WeaponUpgrades = new BiteBackWeaponUpgradeRules(upgradeSettings == null ? null : upgradeSettings.CreateConfig());
             if (sceneCamera == null) sceneCamera = Camera.main;
             if (sceneCamera == null)
             {
@@ -93,7 +97,7 @@ namespace BiteBack.Prototype
             Player = new GameObject("Player").AddComponent<BiteBackPlayer>();
             Player.transform.SetParent(actors);
             Player.Initialize(this);
-            Player.ResetPlayer(settings.weapons[Profile.selected]);
+            Player.ResetPlayer(WeaponFor(Profile.selected));
             // Shared by the whole pool, created once and released with the game.
             runnerMaterial = CreateZombieMaterial("Runner", new Color(1, .6f, .22f));
             bruteMaterial = CreateZombieMaterial("Brute", new Color(.73f, .43f, 1));
@@ -157,7 +161,7 @@ namespace BiteBack.Prototype
             runDirector = new BiteBackRunDirector(runBalanceSettings == null ? null : runBalanceSettings.CreateBalance());
             zombieTypeDirector = new BiteBackZombieTypeDirector(zombieTypesSettings == null ? null : zombieTypesSettings.CreateConfig());
             CurrentPacing = runDirector.Evaluate(0, 0, enemies.Length);
-            Player.ResetPlayer(settings.weapons[Profile.selected]);
+            Player.ResetPlayer(WeaponFor(Profile.selected));
             World.UpdateTarget(Player.transform.position);
             for (int i = 0; i < 12; i++)
             {
@@ -408,10 +412,42 @@ namespace BiteBack.Prototype
         }
         public void SelectWeapon(int index)
         {
-            if (State != PrototypeState.Menu || index < 0 || index >= 3) return;
+            if (!initialized || State != PrototypeState.Menu || IsTransitioning || Ads.IsShowing || index < 0 || index >= 3) return;
             if (Profile.Buy(index, settings.weapons[index].price))
-            { SaveProfile(); Player.ResetPlayer(settings.weapons[index]); UI.RefreshMenu(); PositionCamera(true); }
+            { SaveProfile(); Player.ResetPlayer(WeaponFor(index)); UI.RefreshMenu(); PositionCamera(true); }
             else UI.MenuMessage("Za malo dolarow. Zdobadz punkty w kolejnej rundzie.");
+        }
+        public WeaponSpec WeaponAtLevel(int index, int level)
+        {
+            if (WeaponUpgrades == null || settings == null || settings.weapons == null ||
+                index < 0 || index >= settings.weapons.Length) return null;
+            return WeaponUpgrades.CreateWeapon(settings.weapons[index], level);
+        }
+        WeaponSpec WeaponFor(int index)
+        { return WeaponAtLevel(index, WeaponUpgrades.LevelOf(Profile, index)); }
+
+        public void UpgradeWeapon(BiteBackUpgradeOffer offer)
+        {
+            if (!initialized || State != PrototypeState.Menu || IsTransitioning || Ads.IsShowing ||
+                lastWeaponUpgradeFrame == Time.frameCount) return;
+            var result = WeaponUpgrades.Buy(Profile, offer);
+            if (result == BiteBackUpgradeState.Purchased)
+            {
+                lastWeaponUpgradeFrame = Time.frameCount;
+                SaveProfile();
+                if (Profile.selected == offer.WeaponIndex)
+                { Player.ResetPlayer(WeaponFor(Profile.selected)); PositionCamera(true); }
+                UI.RefreshMenu();
+                UI.MenuMessage(settings.weapons[offer.WeaponIndex].title + ": ulepszenie " +
+                    WeaponUpgrades.LevelOf(Profile, offer.WeaponIndex) + "/" + BiteBackWeaponUpgradeRules.MaxLevel +
+                    " zapisane. Koszt: " + offer.Cost + " $.", true);
+                return;
+            }
+            UI.RefreshMenu();
+            UI.MenuMessage(result == BiteBackUpgradeState.NotEnoughMoney ? "Za mało dolarów na to ulepszenie." :
+                result == BiteBackUpgradeState.Locked ? "Najpierw odblokuj tę broń." :
+                result == BiteBackUpgradeState.Maximum ? "Ta broń ma już wszystkie ulepszenia." :
+                "Oferta została odświeżona. Sprawdź aktualną cenę i poziom broni.");
         }
         public void SaveProfile()
         {
