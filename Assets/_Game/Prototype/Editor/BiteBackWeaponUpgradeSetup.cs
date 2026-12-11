@@ -19,10 +19,17 @@ namespace BiteBack.Prototype.Editor
                 AssetDatabase.CreateAsset(settings, Path);
                 AssetDatabase.SaveAssets();
             }
+            Undo.RecordObject(settings, "Update prototype upgrade prices");
+            if (settings.UpgradeEconomy())
+            {
+                EditorUtility.SetDirty(settings);
+                AssetDatabase.SaveAssets();
+            }
             Selection.activeObject = settings;
             EditorGUIUtility.PingObject(settings);
             Debug.Log("Bite Back: ulepszenia broni gotowe. 5 poziomów każdej broni, kupowanych za dolary z gry. " +
-                "Sprawdź koszty w Inspectorze. Poziomy zapisują się wraz z profilem gracza.", settings);
+                "Cenniki prototypowe zostały zaktualizowane; własne cenniki zachowano. " +
+                "Sprawdź koszty w Inspectorze. Kupione poziomy i zapis gracza pozostają zachowane.", settings);
         }
 
         [MenuItem("Bite Back/12 Configure Weapon Upgrades", true)]

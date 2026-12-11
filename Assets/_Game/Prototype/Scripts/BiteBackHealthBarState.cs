@@ -10,17 +10,19 @@ namespace BiteBack.Prototype
 
     public static class BiteBackHealthBarPlacement
     {
-        // Keep the entire bar inside the usable HUD area, including when its head anchor is above it.
+        // Keep the actual head anchor. UI and world occlusion must never move or hide a visible bar.
         public static bool TryPlace(float anchorX, float anchorY, float width, float height,
             float left, float bottom, float right, float top, out float x, out float y)
         {
             x = y = 0;
             if (!Finite(anchorX) || !Finite(anchorY) || !Finite(width) || !Finite(height) ||
                 !Finite(left) || !Finite(bottom) || !Finite(right) || !Finite(top) ||
-                width <= 0 || height <= 0 || right - left < width || top - bottom < height)
+                width <= 0 || height <= 0 || right <= left || top <= bottom ||
+                anchorX + width * .5f <= left || anchorX - width * .5f >= right ||
+                anchorY + height * .5f <= bottom || anchorY - height * .5f >= top)
                 return false;
-            x = Math.Max(left + width * .5f, Math.Min(right - width * .5f, anchorX));
-            y = Math.Max(bottom + height * .5f, Math.Min(top - height * .5f, anchorY));
+            x = anchorX;
+            y = anchorY;
             return true;
         }
 

@@ -14,9 +14,31 @@ namespace BiteBack.Prototype
     {
         public float damageBonusPerLevel = .1f;
         public float reloadReductionPerLevel = .03f;
-        public int[] blasterCosts = { 5, 10, 20, 35, 55 };
-        public int[] shotgunCosts = { 8, 16, 30, 50, 80 };
-        public int[] rifleCosts = { 12, 24, 45, 75, 120 };
+        public int[] blasterCosts = BiteBackUpgradeEconomy.DefaultCosts(0);
+        public int[] shotgunCosts = BiteBackUpgradeEconomy.DefaultCosts(1);
+        public int[] rifleCosts = BiteBackUpgradeEconomy.DefaultCosts(2);
+    }
+
+    public static class BiteBackUpgradeEconomy
+    {
+        public const int Version = 1;
+
+        public static int[] DefaultCosts(int weapon)
+        {
+            if (weapon == 1) return new[] { 350, 950, 2200, 4500, 9000 };
+            if (weapon == 2) return new[] { 500, 1400, 3200, 6500, 13000 };
+            return new[] { 200, 600, 1400, 3000, 6000 };
+        }
+
+        // Upgrade only recognized prototype tables. Custom prices and later edits remain intact.
+        public static int[] EffectiveCosts(int[] prices, int weapon, int version)
+        {
+            if (version >= Version || prices == null || prices.Length != 5) return prices;
+            int[] legacy = weapon == 1 ? new[] { 8, 16, 30, 50, 80 } :
+                weapon == 2 ? new[] { 12, 24, 45, 75, 120 } : new[] { 5, 10, 20, 35, 55 };
+            for (int i = 0; i < legacy.Length; i++) if (prices[i] != legacy[i]) return prices;
+            return DefaultCosts(weapon);
+        }
     }
 
     // Quotes and purchases share one snapshotted price list. All purchases are in earned game dollars.

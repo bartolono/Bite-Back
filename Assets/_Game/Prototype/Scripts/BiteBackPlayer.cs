@@ -34,6 +34,8 @@ namespace BiteBack.Prototype
             animator = BiteBackVisuals.Character(transform, game.settings, game.settings.playerMaterial);
             hitFlash = gameObject.AddComponent<BiteBackHitFlash>();
             hitFlash.Initialize(transform, game.Feedback.HitFlashMaterial);
+            // Capture the body after the hit-flash cache, before adding the replaceable weapon.
+            gameObject.AddComponent<BiteBackPlayerVisibility>().Initialize(game);
             holder = new GameObject("Weapon Holder").transform;
             holder.SetParent(transform, false);
             holder.localPosition = HolderPosition;

@@ -12,8 +12,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 106c701a87164972b50ef99fc847c92d, type: 3}
   m_Name: BiteBackWeaponUpgradeSettings
   m_EditorClassIdentifier: Assembly-CSharp::BiteBack.Prototype.BiteBackWeaponUpgradeSettings
+  economyVersion: 1
   damageBonusPerLevel: 0.1
   reloadReductionPerLevel: 0.03
-  blasterCosts: 050000000a000000140000002300000037000000i
-  shotgunCosts: 08000000100000001e0000003200000050000000i
-  rifleCosts: 0c000000180000002d0000004b00000078000000i
+  blasterCosts: c80000005802000078050000b80b000070170000i
+  shotgunCosts: 5e010000b6030000980800009411000028230000i
+  rifleCosts: f401000078050000800c000064190000c8320000i
