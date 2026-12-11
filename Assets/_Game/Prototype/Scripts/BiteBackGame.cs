@@ -34,6 +34,7 @@ namespace BiteBack.Prototype
         LineRenderer[] tracers;
         float[] tracerUntil;
         Pickup[] pickups;
+        BiteBackPickupVisuals pickupVisuals;
         Transform actors, effects;
         int traceIndex, previousSleep;
         int lastWeaponUpgradeFrame = -1;
@@ -51,6 +52,7 @@ namespace BiteBack.Prototype
         sealed class Pickup
         {
             public GameObject view;
+            public MeshFilter mesh;
             public Vector3 position;
             public int kind;
             public bool active;
@@ -119,13 +121,14 @@ namespace BiteBack.Prototype
                 line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 line.enabled = false; tracers[i] = line;
             }
+            pickupVisuals = new BiteBackPickupVisuals(settings.healMaterial);
             pickups = new Pickup[18];
             for (int i = 0; i < pickups.Length; i++)
             {
-                var view = BiteBackVisuals.Primitive("Pickup " + i, PrimitiveType.Cube, transform,
-                    Vector3.zero, Vector3.one * .6f, settings.healMaterial);
+                MeshFilter mesh;
+                var view = pickupVisuals.Create("Pickup " + i, transform, out mesh);
                 view.SetActive(false);
-                pickups[i] = new Pickup { view = view };
+                pickups[i] = new Pickup { view = view, mesh = mesh };
             }
             Ads = new GameObject("Unity Ads").AddComponent<BiteBackAds>();
             Ads.transform.SetParent(transform, false);
@@ -202,7 +205,7 @@ namespace BiteBack.Prototype
                 if (pickup.kind == 2 && Grenades >= 3) continue;
                 pickup.active = false; pickup.view.SetActive(false);
                 if (pickup.kind == 0) { Player.Heal(); UI.Notice("Apteczka +30 HP"); }
-                else if (pickup.kind == 1) { Player.Boost(); UI.Notice("Obrazenia x1.5 przez 10 sekund"); }
+                else if (pickup.kind == 1) { Player.Boost(); UI.Notice("Obrażenia x1.5 przez 10 sekund"); }
                 else { Grenades++; UI.Notice("Granat +1"); }
                 Feedback.PickupCollected(pickup.position, pickup.kind);
             }
@@ -287,14 +290,16 @@ namespace BiteBack.Prototype
         }
         void AddPickup(Vector3 point, int kind)
         {
+            kind = Mathf.Clamp(kind, 0, 2);
             foreach (var p in pickups)
                 if (p.active && (p.position - point).sqrMagnitude < 2) return;
             foreach (var p in pickups)
             {
                 if (p.active) continue;
                 p.position = point; p.kind = kind; p.active = true;
-                p.view.GetComponent<Renderer>().sharedMaterial = kind == 0 ? settings.healMaterial : kind == 1 ? settings.boostMaterial : settings.grenadeMaterial;
+                p.mesh.sharedMesh = pickupVisuals.MeshFor(kind);
                 p.view.transform.position = point + Vector3.up * .65f;
+                p.view.transform.localRotation = Quaternion.identity;
                 p.view.SetActive(true);
                 return;
             }
@@ -469,6 +474,7 @@ namespace BiteBack.Prototype
         void OnApplicationFocus(bool focus) { if (initialized && !focus) PauseRun(); }
         void OnDestroy()
         {
+            if (pickupVisuals != null) pickupVisuals.Dispose();
             if (runnerMaterial != null) Destroy(runnerMaterial);
             if (bruteMaterial != null) Destroy(bruteMaterial);
             Time.timeScale = 1;
