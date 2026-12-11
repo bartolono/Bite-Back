@@ -108,6 +108,10 @@ namespace BiteBack.Prototype
             notice = Label("Notice", hud.transform, new Vector2(.5f, .75f), Vector2.zero, new Vector2(900, 50), 28, TextAnchor.MiddleCenter);
             damageFlash = Box("Damage Flash", safe, Vector2.one * .5f, Vector2.zero, Vector2.zero, Color.clear);
             Stretch(damageFlash.rectTransform); damageFlash.raycastTarget = false;
+            var enemyBars = gameObject.AddComponent<BiteBackEnemyHealthBars>();
+            enemyBars.Initialize(game, (RectTransform)hud.transform, bar.rectTransform, new[] {
+                (RectTransform)MoveStick.transform, (RectTransform)AimStick.transform,
+                (RectTransform)reloadButton.transform, (RectTransform)grenadeButton.transform, automaticLabel.rectTransform });
         }
 
         void StretchHudText(Text text, float y)

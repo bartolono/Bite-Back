@@ -9,15 +9,18 @@ namespace BiteBack.Prototype
         Animator animator;
         BiteBackHitFlash hitFlash;
         Transform visualRoot;
-        float health, speed, nextAttack, attackInterval;
+        float health, maxHealth, speed, nextAttack, attackInterval;
+        BiteBackHealthBarState healthBar;
         int attackDamage, killPoints;
         float nextPath, progressCheckAt, recoveringUntil;
         int agentId, routeBias;
         bool dead = true;
         Vector3 waypoint, progressAnchor;
         public BiteBackZombieType Type { get; private set; }
+        public int SpawnRevision { get; private set; }
         public float ExpectedVisualHeight { get; private set; } = 1.65f;
         public bool IsAlive { get { return !dead && isActiveAndEnabled && motor != null && motor.enabled; } }
+        public BiteBackHealthBarFrame GetHealthBarFrame(double gameTime) { return healthBar.Evaluate(gameTime); }
         public void Initialize(BiteBackGame owner, int index)
         {
             game = owner;
@@ -45,7 +48,8 @@ namespace BiteBack.Prototype
             motor.center = Vector3.up * (motor.height * .5f);
             motor.radius = spawn.CollisionRadius;
             var stats = spawn.Stats;
-            health = stats.Health; speed = stats.Speed;
+            health = maxHealth = stats.Health; speed = stats.Speed;
+            healthBar.Reset(); SpawnRevision++;
             attackDamage = stats.Damage; attackInterval = stats.AttackInterval;
             nextAttack = 0; dead = false; waypoint = position;
             nextPath = 0; recoveringUntil = 0; routeBias = agentId;
@@ -68,6 +72,8 @@ namespace BiteBack.Prototype
             if (dead || game == null || !game.IsPlaying) return;
             float dt = Mathf.Min(Time.deltaTime, .1f);
             if (dt <= 0) return;
+            // Recheck the safety ceiling if the player's configured speed changes during this run.
+            float movementSpeed = Mathf.Min(speed, BiteBackZombieTypeDirector.PlayerSpeedLimit(game.settings.playerSpeed));
             Vector3 position = transform.position;
             Vector3 player = game.Player.transform.position;
             Vector3 delta = player - position; delta.y = 0;
@@ -102,12 +108,12 @@ namespace BiteBack.Prototype
                     new BiteBackNavPoint(otherPosition.x, otherPosition.z));
             }
             var proposed = BiteBackNavigation.Steer(new BiteBackNavPoint(toWaypoint.x, toWaypoint.z),
-                separation, speed * dt, agentId, recovering);
+                separation, movementSpeed * dt, agentId, recovering);
             var step = game.World.Navigation.ConstrainStep(origin, proposed);
             motor.Move(new Vector3(step.X, -10 * dt, step.Z));
             Vector3 actual = transform.position - position; actual.y = 0;
             Face(actual, dt);
-            Animate(Mathf.Clamp01(actual.magnitude / Mathf.Max(.001f, speed * dt)));
+            Animate(Mathf.Clamp01(actual.magnitude / Mathf.Max(.001f, movementSpeed * dt)));
             if (Time.time >= progressCheckAt)
             {
                 Vector3 progress = transform.position - progressAnchor; progress.y = 0;
@@ -136,9 +142,15 @@ namespace BiteBack.Prototype
         { if (animator != null && animator.runtimeAnimatorController != null) animator.SetFloat("Speed", value); }
         public void Damage(float amount)
         {
-            if (dead || !game.IsPlaying) return;
+            if (dead || !game.IsPlaying || amount <= 0 || float.IsNaN(amount) || float.IsInfinity(amount)) return;
             health -= amount;
-            if (health > 0) { hitFlash.Flash(game.Feedback.HitFlashSeconds); return; }
+            if (health > 0)
+            {
+                healthBar.Reveal(health, maxHealth, Time.time);
+                hitFlash.Flash(game.Feedback.HitFlashSeconds);
+                return;
+            }
+            healthBar.Reset();
             dead = true;
             motor.enabled = false;
             game.ZombieKilled(transform.position, killPoints);
@@ -153,6 +165,6 @@ namespace BiteBack.Prototype
         public void ResetCombatFeedback()
         { if (hitFlash != null) hitFlash.Restore(); }
         public void Despawn()
-        { dead = true; motor.enabled = false; Animate(0); gameObject.SetActive(false); }
+        { dead = true; healthBar.Reset(); motor.enabled = false; Animate(0); gameObject.SetActive(false); }
     }
 }

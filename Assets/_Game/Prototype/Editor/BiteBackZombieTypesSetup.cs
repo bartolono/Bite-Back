@@ -35,8 +35,12 @@ namespace BiteBack.Prototype.Editor
                 ", przyrost na hordę: +" + settings.runnerLimitIncreasePerHorde + " / +" + settings.bruteLimitIncreasePerHorde +
                 ", maksima: " + settings.runnerLimitCeiling + " / " + settings.bruteLimitCeiling +
                 ". HP: +" + (settings.healthIncreasePerHorde * 100).ToString("0.#") + "% na hordę po pierwszej, do ×" +
-                settings.healthMultiplierCeiling + ". Prędkość biegacza: +" + settings.runnerSpeedIncreasePerHorde +
+                settings.healthMultiplierCeiling + ". Prędkość zwykłego zombie: +" + settings.normalSpeedIncreasePerHorde +
+                " na hordę po pierwszej, maks. " + settings.normalSpeedCeiling + ". Prędkość biegacza: +" + settings.runnerSpeedIncreasePerHorde +
                 " na hordę po odblokowaniu, maks. " + settings.runnerSpeedCeiling + " jednostki/s" +
+                ". Prędkość olbrzyma: +" + settings.bruteSpeedIncreasePerHorde +
+                " na hordę po odblokowaniu, maks. " + settings.bruteSpeedCeiling + " jednostki/s" +
+                ". Wszystkie typy: najwyżej 90% pełnej prędkości bohatera" +
                 ". Zmieniaj wartości poza Play; nowa runda pobierze nowy balans.", settings);
         }
 
