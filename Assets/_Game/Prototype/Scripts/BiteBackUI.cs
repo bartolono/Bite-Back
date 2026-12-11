@@ -14,7 +14,7 @@ namespace BiteBack.Prototype
         BiteBackMenuAudio menuAudio;
         Font font;
         RectTransform safe;
-        GameObject menu, armory, options, help, results, pause, hud, confirmation, adBlocker, modeSelection;
+        GameObject menu, armory, options, help, credits, results, pause, hud, confirmation, adBlocker, modeSelection;
         GameObject activeScreen, optionsReturn, modeSelectionReturn;
         readonly List<GameObject> screens = new List<GameObject>();
         readonly List<RectTransform> cards = new List<RectTransform>();
@@ -44,6 +44,8 @@ namespace BiteBack.Prototype
         static readonly Color Gold = new Color(1, .73f, .26f, 1);
         static readonly Color Muted = new Color(.65f, .73f, .76f, 1);
         static readonly Color Danger = new Color(.69f, .22f, .22f, 1);
+        const string CreditsRepositoryUrl = "https://github.com/bartolono/Bite-Back";
+        const string CreditsKenneyUrl = "https://kenney.nl/assets";
 
         public void Initialize(BiteBackGame owner)
         {
@@ -71,6 +73,7 @@ namespace BiteBack.Prototype
             BuildArmory();
             BuildOptions();
             BuildHelp();
+            BuildCredits();
             BuildPause();
             BuildResults();
             BuildModeSelection();
@@ -135,9 +138,55 @@ namespace BiteBack.Prototype
             ButtonAt("ZBROJOWNIA", card, 795, 248, 405, 66, ShowArmory, Surface);
             ButtonAt("USTAWIENIA", card, 795, 333, 405, 66, () => ShowOptions(menu), Surface);
             ButtonAt("JAK GRAĆ", card, 795, 418, 405, 66, () => SelectScreen(help), Surface);
-            ButtonAt("WYJDŹ", card, 795, 503, 405, 66,
+            ButtonAt("CREDITSY", card, 795, 503, 405, 66, () => SelectScreen(credits), Surface);
+            ButtonAt("WYJDŹ", card, 795, 588, 405, 66,
                 () => Confirm("Zamknąć Bite Back?\nTwoje dolary i bronie są zapisane.", Quit), Surface);
-            TextAt(card, "BITE BACK  /  " + Application.version, 60, 644, 1100, 28, 17, Muted);
+            TextAt(card, "BITE BACK  /  " + Application.version, 60, 644, 640, 28, 17, Muted);
+        }
+
+        void BuildCredits()
+        {
+            credits = Panel("Credits");
+            Transform card = Card(credits.transform, 1180, 770);
+            TextAt(card, "CREDITSY", 50, 35, 1080, 70, 44, Color.white, FontStyle.Bold);
+
+            TextAt(card, "AUTOR", 55, 132, 600, 32, 22, Accent, FontStyle.Bold);
+            TextAt(card, "Bartosz Gmurkowski", 55, 176, 600, 62, 40, Color.white, FontStyle.Bold);
+            ButtonAt("REPOZYTORIUM GITHUB", card, 55, 276, 530, 62,
+                () => Application.OpenURL(CreditsRepositoryUrl), Accent);
+            TextAt(card, CreditsRepositoryUrl, 55, 351, 600, 38, 21, Muted);
+
+            var logoPanel = BoxAt("WSB Merito logo background", card, 700, 145, 425, 210, Color.white);
+            logoPanel.raycastTarget = false;
+            var logo = Resources.Load<Texture2D>("BiteBackCredits/WSBMeritoLogo");
+            if (logo != null)
+            {
+                var picture = new GameObject("WSB Merito logo", typeof(RectTransform), typeof(RawImage)).GetComponent<RawImage>();
+                picture.transform.SetParent(logoPanel.transform, false);
+                picture.texture = logo;
+                picture.raycastTarget = false;
+                picture.color = Color.white;
+                float fit = Mathf.Min(393f / logo.width, 178f / logo.height);
+                var rect = picture.rectTransform;
+                rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.one * .5f;
+                rect.anchoredPosition = Vector2.zero;
+                rect.sizeDelta = new Vector2(logo.width, logo.height) * fit;
+            }
+            else
+            {
+                var name = TextAt(logoPanel.transform, "WSB MERITO", 16, 75, 393, 60, 34, Ink, FontStyle.Bold);
+                name.alignment = TextAnchor.MiddleCenter;
+            }
+            var projectLabel = TextAt(card, "PROJEKT STUDENCKI", 700, 380, 425, 38, 21, Muted);
+            projectLabel.alignment = TextAnchor.MiddleCenter;
+
+            TextAt(card, "MODELE I GRAFIKA • KENNEY", 55, 508, 1070, 38, 24, Accent, FontStyle.Bold);
+            TextAt(card, "Animated Characters Survivors • Blaster Kit\n" +
+                "City Kit: Suburban, Commercial, Industrial, Roads\n" +
+                "Mobile Controls • Fantasy UI Borders", 55, 558, 700, 85, 21, Color.white);
+            ButtonAt("POWRÓT", card, 55, 680, 270, 60, ShowMenu, Surface, BiteBackUISound.Back);
+            ButtonAt("ASSETY KENNEY", card, 805, 570, 320, 60,
+                () => Application.OpenURL(CreditsKenneyUrl), Accent);
         }
 
         void BuildArmory()
@@ -363,7 +412,7 @@ namespace BiteBack.Prototype
             if (confirmation.activeSelf) { confirmation.SetActive(false); return; }
             if (activeScreen == modeSelection) { CloseModeSelection(); return; }
             if (activeScreen == options) { CloseOptions(); return; }
-            if (activeScreen == armory || activeScreen == help) { ShowMenu(); return; }
+            if (activeScreen == armory || activeScreen == help || activeScreen == credits) { ShowMenu(); return; }
             if (game.IsPlaying) { game.PauseRun(); return; }
             if (game.State == PrototypeState.Paused) { game.ResumeRun(); return; }
             if (game.State == PrototypeState.Results) { game.LeaveResults(false); return; }
