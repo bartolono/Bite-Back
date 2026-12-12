@@ -5,6 +5,7 @@ using UnityEngine.UI;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem.UI;
 using UIButton = UnityEngine.UI.Button;
+using Screen = UnityEngine.Device.Screen;
 
 namespace BiteBack.Prototype
 {
@@ -13,11 +14,12 @@ namespace BiteBack.Prototype
         BiteBackGame game;
         BiteBackMenuAudio menuAudio;
         Font font;
-        RectTransform safe;
+        RectTransform safe, canvasRect, hudBackground;
         GameObject menu, armory, options, help, credits, results, pause, hud, confirmation, adBlocker, modeSelection;
         GameObject activeScreen, optionsReturn, modeSelectionReturn;
         readonly List<GameObject> screens = new List<GameObject>();
         readonly List<RectTransform> cards = new List<RectTransform>();
+        readonly List<RectTransform> screenBackgrounds = new List<RectTransform>();
         Text stats, ammo, notice, pacingStatus, menuMoney, bestScore, equipped, armoryMoney, armoryHint;
         Text resultScore, resultStats, resultReward, resultWallet, resultStatus, confirmationText, volumeText;
         readonly UIButton[] weaponButtons = new UIButton[3];
@@ -35,6 +37,7 @@ namespace BiteBack.Prototype
         string resultMessage = "";
         float nextRefresh, noticeUntil;
         Rect lastSafe;
+        Vector2 lastCanvasSize;
         int lastWidth, lastHeight;
         public BiteBackStick MoveStick { get; private set; }
         public BiteBackStick AimStick { get; private set; }
@@ -55,6 +58,7 @@ namespace BiteBack.Prototype
             font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             var canvasObject = new GameObject("Canvas", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
             canvasObject.transform.SetParent(transform, false);
+            canvasRect = (RectTransform)canvasObject.transform;
             canvasObject.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
             var scaler = canvasObject.GetComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
@@ -93,6 +97,7 @@ namespace BiteBack.Prototype
             bar.rectTransform.anchorMin = new Vector2(0, 1); bar.rectTransform.anchorMax = Vector2.one;
             bar.rectTransform.pivot = new Vector2(.5f, 1); bar.rectTransform.sizeDelta = new Vector2(0, 140);
             bar.raycastTarget = false;
+            hudBackground = bar.rectTransform;
             stats = Label("Stats", hud.transform, new Vector2(0, 1), new Vector2(25, -32), new Vector2(1150, 42), 26, TextAnchor.MiddleLeft);
             StretchHudText(stats, -32);
             ammo = Label("Ammo", hud.transform, new Vector2(0, 1), new Vector2(25, -77), new Vector2(1150, 35), 22, TextAnchor.MiddleLeft);
@@ -111,6 +116,7 @@ namespace BiteBack.Prototype
             notice = Label("Notice", hud.transform, new Vector2(.5f, .75f), Vector2.zero, new Vector2(900, 50), 28, TextAnchor.MiddleCenter);
             damageFlash = Box("Damage Flash", safe, Vector2.one * .5f, Vector2.zero, Vector2.zero, Color.clear);
             Stretch(damageFlash.rectTransform); damageFlash.raycastTarget = false;
+            screenBackgrounds.Add(damageFlash.rectTransform);
             var enemyBars = gameObject.AddComponent<BiteBackEnemyHealthBars>();
             enemyBars.Initialize(game, (RectTransform)hud.transform);
         }
@@ -545,18 +551,37 @@ namespace BiteBack.Prototype
 
         void ApplySafeArea()
         {
+            if (Screen.width <= 0 || Screen.height <= 0) return;
             Rect area = Screen.safeArea;
-            if (Screen.width <= 0 || Screen.height <= 0 || (area == lastSafe && Screen.width == lastWidth && Screen.height == lastHeight)) return;
+            area = Rect.MinMaxRect(Mathf.Clamp(area.xMin, 0, Screen.width), Mathf.Clamp(area.yMin, 0, Screen.height),
+                Mathf.Clamp(area.xMax, 0, Screen.width), Mathf.Clamp(area.yMax, 0, Screen.height));
+            if (area.width <= 0 || area.height <= 0) area = new Rect(0, 0, Screen.width, Screen.height);
+            if (area == lastSafe && Screen.width == lastWidth && Screen.height == lastHeight && canvasRect.rect.size == lastCanvasSize) return;
             lastSafe = area; lastWidth = Screen.width; lastHeight = Screen.height;
             safe.anchorMin = new Vector2(area.xMin / Screen.width, area.yMin / Screen.height);
             safe.anchorMax = new Vector2(area.xMax / Screen.width, area.yMax / Screen.height);
             safe.offsetMin = safe.offsetMax = Vector2.zero;
             Canvas.ForceUpdateCanvases();
+            lastCanvasSize = canvasRect.rect.size;
+            // Text, cards and controls stay in the safe area. Only their backgrounds
+            // extend to the screen edges, in Canvas units rather than physical pixels.
+            Vector2 lowerInset = new Vector2(area.xMin / Screen.width * lastCanvasSize.x,
+                area.yMin / Screen.height * lastCanvasSize.y);
+            Vector2 upperInset = new Vector2((Screen.width - area.xMax) / Screen.width * lastCanvasSize.x,
+                (Screen.height - area.yMax) / Screen.height * lastCanvasSize.y);
+            foreach (var background in screenBackgrounds)
+            {
+                background.offsetMin = -lowerInset;
+                background.offsetMax = upperInset;
+            }
+            hudBackground.offsetMin = new Vector2(-lowerInset.x, -140);
+            hudBackground.offsetMax = upperInset;
             foreach (var card in cards)
             {
                 float scale = Mathf.Min(1, Mathf.Min((safe.rect.width - 30) / card.sizeDelta.x, (safe.rect.height - 30) / card.sizeDelta.y));
                 card.localScale = Vector3.one * Mathf.Max(.1f, scale);
             }
+            ResetSticks();
         }
 
         RectTransform Full(string name, Transform parent)
@@ -633,8 +658,11 @@ namespace BiteBack.Prototype
         { if (button != null) button.GetComponentInChildren<Text>().text = caption; }
         GameObject Overlay(string name, float alpha)
         {
-            var image = Box(name, safe, Vector2.one * .5f, Vector2.zero, Vector2.zero, new Color(0, 0, 0, alpha));
-            Stretch(image.rectTransform); return image.gameObject;
+            var panel = Full(name, safe);
+            var image = Box("Screen Background", panel, Vector2.one * .5f, Vector2.zero, Vector2.zero, new Color(0, 0, 0, alpha));
+            Stretch(image.rectTransform);
+            screenBackgrounds.Add(image.rectTransform);
+            return panel.gameObject;
         }
         GameObject Panel(string name) { var panel = Overlay(name, .63f); screens.Add(panel); return panel; }
         Transform Card(Transform parent, float width, float height)
