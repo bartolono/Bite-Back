@@ -105,8 +105,10 @@ namespace BiteBack.Prototype
             pacingStatus = Label("Run phase", hud.transform, new Vector2(0, 1), new Vector2(25, -119), new Vector2(1150, 32), 20, TextAnchor.MiddleLeft);
             StretchHudText(pacingStatus, -119);
             Button("PAUZA", hud.transform, new Vector2(1, 1), new Vector2(-90, -50), new Vector2(130, 62), game.PauseRun);
-            MoveStick = Stick("RUCH", hud.transform, new Vector2(0, 0), new Vector2(155, 150));
-            AimStick = Stick("CEL I OGIEŃ", hud.transform, new Vector2(1, 0), new Vector2(-155, 150));
+            MoveStick = Stick("RUCH", hud.transform, new Vector2(0, 0), new Vector2(155, 235),
+                UnityEngine.Device.Application.isMobilePlatform);
+            AimStick = Stick("CEL I OGIEŃ", hud.transform, new Vector2(1, 0), new Vector2(-155, 235),
+                UnityEngine.Device.Application.isMobilePlatform);
             reloadButton = Button("Przeładuj", hud.transform, new Vector2(1, 0), new Vector2(-370, 80), new Vector2(160, 65), game.Player.Reload);
             grenadeButton = Button("Granat", hud.transform, new Vector2(1, 0), new Vector2(-370, 165), new Vector2(160, 65), game.ThrowGrenade);
             automaticLabel = Label("Automatic fire", hud.transform, new Vector2(1, 0), new Vector2(-155, 265), new Vector2(285, 60), 21, TextAnchor.MiddleCenter);
@@ -248,7 +250,7 @@ namespace BiteBack.Prototype
             Transform card = Card(help.transform, 1100, 710);
             TextAt(card, "JAK GRAĆ", 50, 35, 1000, 70, 44, Color.white, FontStyle.Bold);
             TextAt(card, "RUCH I WALKA", 55, 135, 990, 40, 24, Accent);
-            TextAt(card, "Lewy joystick: ruch w obu trybach.\nRęczne: prawy joystick celuje i strzela.\nAutomatyczne: broń sama celuje, strzela i przeładowuje.\nTryb wybierasz po GRAJ; zmienisz go też w ustawieniach.\nGranat pozostaje pod przyciskiem.", 55, 190, 990, 160, 25, Color.white);
+            TextAt(card, "Ruch: dotknij i przeciągnij po lewej stronie ekranu.\nRęczne: przeciągnij po prawej, aby celować i strzelać.\nAutomatyczne: broń sama celuje, strzela i przeładowuje.\nTryb wybierasz po GRAJ; zmienisz go też w ustawieniach.\nGranat pozostaje pod przyciskiem.", 55, 190, 990, 160, 25, Color.white);
             TextAt(card, "WYNIK I ROZWÓJ", 55, 365, 990, 40, 24, Accent);
             TextAt(card, "Każda horda trwa dłużej, a czas zwykłej pogoni maleje.\nZombie: zwykły • pomarańczowy biegacz • fioletowy twardziel.\nZabijaj zombie, łącz trafienia w serie i odkrywaj miasto.\n100 punktów = 1 dolar na bronie i ich trwałe ulepszenia.\nPo rundzie możesz podwoić dolary, oglądając reklamę.", 55, 415, 990, 130, 22, Color.white);
             TextAt(card, "PC: WASD; w trybie ręcznym także mysz   •   R: przeładuj   •   G: granat\nEsc: pauza / powrót", 55, 550, 990, 55, 20, Muted);
@@ -291,7 +293,7 @@ namespace BiteBack.Prototype
             var manual = BoxAt("Manual mode", card, 55, 185, 480, 275, Surface);
             manualModeStripe = BoxAt("Preferred mode", manual.transform, 0, 0, 480, 5, Muted);
             TextAt(manual.transform, "RĘCZNE", 24, 25, 432, 45, 30, Color.white, FontStyle.Bold);
-            TextAt(manual.transform, "Ty celujesz i strzelasz\nprawym joystickiem.\nNa PC: mysz.", 24, 85, 432, 100, 23, Muted);
+            TextAt(manual.transform, "Ty celujesz i strzelasz,\nprzeciągając po prawej.\nNa PC: mysz.", 24, 85, 432, 100, 23, Muted);
             ButtonAt("GRAJ RĘCZNIE", manual.transform, 24, 200, 432, 55,
                 () => StartWithMode(BiteBackFireMode.Manual), Accent, BiteBackUISound.Confirm);
 
@@ -397,7 +399,7 @@ namespace BiteBack.Prototype
             fireAutomatic.interactable = !automatic;
             fireModeHelp.text = automatic ?
                 "Sterujesz ruchem. Broń wybiera zombie na ekranie, jeśli ma wolną linię strzału. Granat uruchamiasz przyciskiem." :
-                "Lewy joystick: ruch. Prawy joystick: kierunek strzału i ogień. Na PC możesz używać myszy.";
+                "Ruch: przeciągnij po lewej stronie. Prawy joystick: cel i ogień. Na PC: WASD i mysz.";
         }
 
         void RefreshControls()
@@ -533,7 +535,11 @@ namespace BiteBack.Prototype
             if (game == null) return;
             ApplySafeArea();
             bool busy = game.Ads.IsShowing || game.IsTransitioning;
-            if (adBlocker.activeSelf != busy) adBlocker.SetActive(busy);
+            if (adBlocker.activeSelf != busy)
+            {
+                if (busy) ResetSticks();
+                adBlocker.SetActive(busy);
+            }
             Color flash = damageFlash.color;
             flash.a = Mathf.MoveTowards(flash.a, 0, Time.unscaledDeltaTime * 1.5f); damageFlash.color = flash;
             if (Time.unscaledTime < nextRefresh) return;
@@ -682,15 +688,33 @@ namespace BiteBack.Prototype
             var navigation = slider.navigation; navigation.mode = Navigation.Mode.None; slider.navigation = navigation;
             return slider;
         }
-        BiteBackStick Stick(string title, Transform parent, Vector2 anchor, Vector2 position)
+        BiteBackStick Stick(string title, Transform parent, Vector2 anchor, Vector2 position, bool floating = false)
         {
+            RectTransform touchZone = null;
+            if (floating)
+            {
+                bool rightSide = anchor.x > .5f;
+                var area = Box(rightSide ? "Aim touch area" : "Movement touch area", parent,
+                    Vector2.zero, Vector2.zero, Vector2.zero, Color.clear);
+                touchZone = area.rectTransform;
+                touchZone.anchorMin = new Vector2(rightSide ? .5f : 0, 0);
+                touchZone.anchorMax = new Vector2(rightSide ? 1 : .5f, 1);
+                touchZone.offsetMin = Vector2.zero; touchZone.offsetMax = new Vector2(0, -156);
+                // Both zones stay below buttons in raycast order. A button press must
+                // not also start moving or shooting, even inside the right touch zone.
+                touchZone.SetAsFirstSibling();
+                parent = touchZone;
+            }
             var background = Box(title, parent, anchor, position, new Vector2(220, 220), new Color(.65f, .8f, .85f, .35f));
             background.sprite = circle;
+            background.raycastTarget = !floating;
             var handle = Box("Handle", background.transform, Vector2.one * .5f, Vector2.zero, new Vector2(82, 82), Accent);
             handle.sprite = circle; handle.raycastTarget = false;
             var label = Label(title, background.transform, new Vector2(.5f, 0), new Vector2(0, -26), new Vector2(250, 40), 22, TextAnchor.MiddleCenter);
             label.text = title;
-            var stick = background.gameObject.AddComponent<BiteBackStick>(); stick.handle = handle.rectTransform;
+            var stick = (floating ? touchZone.gameObject : background.gameObject).AddComponent<BiteBackStick>();
+            stick.handle = handle.rectTransform;
+            if (floating) stick.ConfigureFloating(background.rectTransform);
             return stick;
         }
         Sprite MakeCircle()

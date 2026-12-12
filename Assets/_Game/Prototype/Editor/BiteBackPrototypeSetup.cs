@@ -354,7 +354,9 @@ namespace BiteBack.Prototype.Editor
             if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.Android)
             { EditorUtility.DisplayDialog("Bite Back", "Najpierw File > Build Profiles > Android > Switch Profile.", "OK"); return; }
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
-            string destination = EditorUtility.SaveFilePanel("Zapisz prototyp APK", "", "BiteBack_Prototype", "apk");
+            string version = PlayerSettings.bundleVersion;
+            string destination = EditorUtility.SaveFilePanel("Zapisz APK Bite Back " + version, "",
+                "BiteBack_v" + version + "_Android", "apk");
             if (string.IsNullOrEmpty(destination)) return;
             EditorUserBuildSettings.buildAppBundle = false;
             EditorUserBuildSettings.exportAsGoogleAndroidProject = false;
@@ -368,7 +370,7 @@ namespace BiteBack.Prototype.Editor
             if (report.summary.result == BuildResult.Succeeded)
             {
                 EditorUtility.RevealInFinder(destination);
-                Debug.Log("Bite Back APK gotowe: " + destination);
+                Debug.Log("Bite Back APK v" + version + " gotowe: " + destination);
             }
             else Debug.LogError("Budowanie APK nie powiodlo sie. Sprawdz pierwszy blad w Console. Wynik: " + report.summary.result);
         }
