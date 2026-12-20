@@ -9,7 +9,7 @@ using Screen = UnityEngine.Device.Screen;
 
 namespace BiteBack.Prototype
 {
-    public sealed class BiteBackUI : MonoBehaviour
+    public sealed partial class BiteBackUI : MonoBehaviour
     {
         BiteBackGame game;
         BiteBackMenuAudio menuAudio;
@@ -75,6 +75,7 @@ namespace BiteBack.Prototype
             BuildHud();
             BuildMenu();
             BuildArmory();
+            BuildShop();
             BuildOptions();
             BuildHelp();
             BuildCredits();
@@ -85,7 +86,7 @@ namespace BiteBack.Prototype
             adBlocker = Overlay("Ad input blocker", .92f);
             var waiting = Label("Ad status", adBlocker.transform, Vector2.one * .5f, Vector2.zero,
                 new Vector2(800, 90), 30, TextAnchor.MiddleCenter);
-            waiting.text = "Trwa reklama…";
+            Bind(waiting, "Trwa reklama…");
             adBlocker.SetActive(false);
             ApplySafeArea();
         }
@@ -112,7 +113,7 @@ namespace BiteBack.Prototype
             reloadButton = Button("Przeładuj", hud.transform, new Vector2(1, 0), new Vector2(-370, 80), new Vector2(160, 65), game.Player.Reload);
             grenadeButton = Button("Granat", hud.transform, new Vector2(1, 0), new Vector2(-370, 165), new Vector2(160, 65), game.ThrowGrenade);
             automaticLabel = Label("Automatic fire", hud.transform, new Vector2(1, 0), new Vector2(-155, 265), new Vector2(285, 60), 21, TextAnchor.MiddleCenter);
-            automaticLabel.text = "AUTO\nCEL I OGIEŃ";
+            Bind(automaticLabel, "AUTO\nCEL I OGIEŃ");
             automaticLabel.color = Accent;
             RefreshControls();
             notice = Label("Notice", hud.transform, new Vector2(.5f, .75f), Vector2.zero, new Vector2(900, 50), 28, TextAnchor.MiddleCenter);
@@ -142,12 +143,13 @@ namespace BiteBack.Prototype
             menuMoney = TextAt(card, "", 60, 440, 640, 60, 35, Gold);
             bestScore = TextAt(card, "", 60, 505, 640, 40, 24, Muted);
             equipped = TextAt(card, "", 60, 555, 650, 45, 24, Color.white);
-            ButtonAt("GRAJ", card, 795, 140, 405, 86, ShowModeSelection, Accent);
-            ButtonAt("ZBROJOWNIA", card, 795, 248, 405, 66, ShowArmory, Surface);
-            ButtonAt("USTAWIENIA", card, 795, 333, 405, 66, () => ShowOptions(menu), Surface);
-            ButtonAt("JAK GRAĆ", card, 795, 418, 405, 66, () => SelectScreen(help), Surface);
-            ButtonAt("CREDITSY", card, 795, 503, 405, 66, () => SelectScreen(credits), Surface);
-            ButtonAt("WYJDŹ", card, 795, 588, 405, 66,
+            ButtonAt("GRAJ", card, 795, 90, 405, 78, ShowModeSelection, Accent);
+            ButtonAt("ZBROJOWNIA", card, 795, 188, 405, 62, ShowArmory, Surface);
+            ButtonAt("SKLEP", card, 795, 268, 405, 62, ShowShop, Accent);
+            ButtonAt("USTAWIENIA", card, 795, 348, 405, 62, () => ShowOptions(menu), Surface);
+            ButtonAt("JAK GRAĆ", card, 795, 428, 405, 62, () => SelectScreen(help), Surface);
+            ButtonAt("CREDITSY", card, 795, 508, 405, 62, () => SelectScreen(credits), Surface);
+            ButtonAt("WYJDŹ", card, 795, 588, 405, 62,
                 () => Confirm("Zamknąć Bite Back?\nTwoje dolary i bronie są zapisane.", Quit), Surface);
             TextAt(card, "BITE BACK  /  " + Application.version, 60, 644, 640, 28, 17, Muted);
         }
@@ -225,7 +227,7 @@ namespace BiteBack.Prototype
         void BuildOptions()
         {
             options = Panel("Options");
-            Transform card = Card(options.transform, 1000, 760);
+            Transform card = Card(options.transform, 1000, 840);
             TextAt(card, "USTAWIENIA", 50, 35, 900, 70, 44, Color.white, FontStyle.Bold);
             volumeText = TextAt(card, "", 60, 125, 880, 45, 28, Color.white);
             volumeSlider = MakeSlider(card, 60, 185, 880, 40);
@@ -240,7 +242,10 @@ namespace BiteBack.Prototype
             fps30 = ButtonAt("30 FPS", card, 60, 535, 260, 60, () => SetFPS(30), Surface);
             fps60 = ButtonAt("60 FPS", card, 340, 535, 260, 60, () => SetFPS(60), Surface);
             TextAt(card, "30 FPS: oszczędzanie baterii   •   60 FPS: płynniejszy ruch", 60, 610, 880, 35, 22, Muted);
-            ButtonAt("POWRÓT", card, 60, 675, 270, 60, CloseOptions, Surface, BiteBackUISound.Back);
+            TextAt(card, "Język / Language", 60, 665, 370, 45, 28, Color.white);
+            languageEN = ButtonAt("ENGLISH", card, 460, 665, 240, 55, () => SetLanguage(BiteBackLanguage.English), Surface);
+            languagePL = ButtonAt("POLSKI", card, 720, 665, 220, 55, () => SetLanguage(BiteBackLanguage.Polish), Surface);
+            ButtonAt("POWRÓT", card, 60, 755, 270, 60, CloseOptions, Surface, BiteBackUISound.Back);
             RefreshOptions();
         }
 
@@ -317,8 +322,8 @@ namespace BiteBack.Prototype
             bool automatic = game.Preferences.AutomaticFire;
             manualModeStripe.color = automatic ? Muted : Accent;
             automaticModeStripe.color = automatic ? Accent : Muted;
-            modeSelectionHint.text = "Ostatnie ustawienie: " + (automatic ? "AUTOMATYCZNE" : "RĘCZNE") +
-                ". Granat w obu trybach uruchamiasz przyciskiem.";
+            modeSelectionHint.text = L("Ostatnie ustawienie: ") + (automatic ? L("AUTOMATYCZNE") : L("RĘCZNE")) +
+                L(". Granat w obu trybach uruchamiasz przyciskiem.");
             SelectScreen(modeSelection);
         }
 
@@ -349,8 +354,8 @@ namespace BiteBack.Prototype
             confirmation = Overlay("Confirmation", .8f);
             Transform card = Card(confirmation.transform, 780, 350);
             confirmationText = TextAt(card, "", 45, 35, 690, 145, 28, Color.white);
-            ButtonAt("ANULUJ", card, 45, 235, 330, 65, () => confirmation.SetActive(false), Surface, BiteBackUISound.Back);
-            ButtonAt("TAK", card, 405, 235, 330, 65, () =>
+            ButtonAt(L("ANULUJ"), card, 45, 235, 330, 65, () => confirmation.SetActive(false), Surface, BiteBackUISound.Back);
+            ButtonAt(L("TAK"), card, 405, 235, 330, 65, () =>
             {
                 Action action = confirmed; confirmed = null; confirmation.SetActive(false); action?.Invoke();
             }, Danger, BiteBackUISound.Confirm);
@@ -358,7 +363,7 @@ namespace BiteBack.Prototype
         }
 
         void Confirm(string message, Action action)
-        { confirmationText.text = message; confirmed = action; confirmation.SetActive(true); }
+        { confirmationText.text = L(message); confirmed = action; confirmation.SetActive(true); }
 
         void Quit()
         {
@@ -389,17 +394,19 @@ namespace BiteBack.Prototype
         }
         void RefreshOptions()
         {
-            volumeText.text = "Głośność gry: " + Mathf.RoundToInt(game.Preferences.Volume * 100) + "%";
-            Caption(fps30, game.Preferences.FrameRate == 30 ? "30 FPS  •  WYBRANE" : "30 FPS");
-            Caption(fps60, game.Preferences.FrameRate == 60 ? "60 FPS  •  WYBRANE" : "60 FPS");
+            if (languagePL != null) languagePL.interactable = !BiteBackText.Polish;
+            if (languageEN != null) languageEN.interactable = BiteBackText.Polish;
+            volumeText.text = L("Głośność gry: ") + Mathf.RoundToInt(game.Preferences.Volume * 100) + "%";
+            Caption(fps30, game.Preferences.FrameRate == 30 ? L("30 FPS  •  WYBRANE") : "30 FPS");
+            Caption(fps60, game.Preferences.FrameRate == 60 ? L("60 FPS  •  WYBRANE") : "60 FPS");
             bool automatic = game.Preferences.AutomaticFire;
-            Caption(fireManual, automatic ? "RĘCZNE" : "RĘCZNE  •  WYBRANE");
-            Caption(fireAutomatic, automatic ? "AUTOMATYCZNE  •  WYBRANE" : "AUTOMATYCZNE");
+            Caption(fireManual, automatic ? L("RĘCZNE") : L("RĘCZNE  •  WYBRANE"));
+            Caption(fireAutomatic, automatic ? L("AUTOMATYCZNE  •  WYBRANE") : L("AUTOMATYCZNE"));
             fireManual.interactable = automatic;
             fireAutomatic.interactable = !automatic;
             fireModeHelp.text = automatic ?
-                "Sterujesz ruchem. Broń wybiera zombie na ekranie, jeśli ma wolną linię strzału. Granat uruchamiasz przyciskiem." :
-                "Ruch: przeciągnij po lewej stronie. Prawy joystick: cel i ogień. Na PC: WASD i mysz.";
+                L("Sterujesz ruchem. Broń wybiera zombie na ekranie, jeśli ma wolną linię strzału. Granat uruchamiasz przyciskiem.") :
+                L("Ruch: przeciągnij po lewej stronie. Prawy joystick: cel i ogień. Na PC: WASD i mysz.");
         }
 
         void RefreshControls()
@@ -420,11 +427,11 @@ namespace BiteBack.Prototype
             if (confirmation.activeSelf) { confirmation.SetActive(false); return; }
             if (activeScreen == modeSelection) { CloseModeSelection(); return; }
             if (activeScreen == options) { CloseOptions(); return; }
-            if (activeScreen == armory || activeScreen == help || activeScreen == credits) { ShowMenu(); return; }
+            if (activeScreen == armory || activeScreen == shop || activeScreen == help || activeScreen == credits) { ShowMenu(); return; }
             if (game.IsPlaying) { game.PauseRun(); return; }
             if (game.State == PrototypeState.Paused) { game.ResumeRun(); return; }
             if (game.State == PrototypeState.Results) { game.LeaveResults(false); return; }
-            Confirm("Zamknąć Bite Back?\nTwoje dolary i bronie są zapisane.", Quit);
+            Confirm(L("Zamknąć Bite Back?\nTwoje dolary i bronie są zapisane."), Quit);
         }
 
         public void ResetSticks() { if (MoveStick != null) MoveStick.ResetStick(); if (AimStick != null) AimStick.ResetStick(); }
@@ -441,70 +448,70 @@ namespace BiteBack.Prototype
         public void ShowRun() { RefreshControls(); SelectScreen(null); RefreshPacing(); notice.text = ""; nextRefresh = 0; }
         public void RefreshMenu()
         {
-            menuMoney.text = "PORTFEL   " + game.Profile.money + " $";
-            bestScore.text = "Rekord: " + game.Profile.bestScore + " pkt";
-            equipped.text = "Wyposażenie: " + game.settings.weapons[game.Profile.selected].title + "  •  " +
+            menuMoney.text = L("PORTFEL   ") + game.Profile.money + " $";
+            bestScore.text = L("Rekord: ") + game.Profile.bestScore + L(" pkt");
+            equipped.text = L("Wyposażenie: ") + L(game.settings.weapons[game.Profile.selected].title) + "  •  " +
                 game.WeaponUpgrades.LevelOf(game.Profile, game.Profile.selected) + "/" + BiteBackWeaponUpgradeRules.MaxLevel;
             armoryMoney.text = game.Profile.money + " $";
             for (int i = 0; i < 3; i++)
             {
                 bool selected = game.Profile.selected == i;
                 bool owned = game.Profile.unlocked[i];
-                Caption(weaponButtons[i], owned ? (selected ? "WYBRANA" : "WYBIERZ") : "KUP ZA " + game.settings.weapons[i].price + " $");
+                Caption(weaponButtons[i], owned ? (selected ? L("WYBRANA") : L("WYBIERZ")) : L("KUP ZA ") + game.settings.weapons[i].price + " $");
                 weaponButtons[i].interactable = !selected;
                 weaponStripes[i].color = selected ? Accent : Muted;
                 var offer = game.WeaponUpgrades.Quote(game.Profile, i);
                 upgradeOffers[i] = offer;
                 var current = game.WeaponAtLevel(i, offer.Level);
-                weaponLevels[i].text = owned ? "ULEPSZENIA " + offer.Level + "/" + BiteBackWeaponUpgradeRules.MaxLevel : "ZABLOKOWANA";
-                weaponCurrentStats[i].text = "Obrażenia: " + WeaponDamage(current) + "\nMagazynek: " + current.magazine +
-                    "\nPrzeładowanie: " + current.reloadSeconds.ToString("0.00") + " s";
+                weaponLevels[i].text = owned ? L("ULEPSZENIA ") + offer.Level + "/" + BiteBackWeaponUpgradeRules.MaxLevel : L("ZABLOKOWANA");
+                weaponCurrentStats[i].text = L("Obrażenia: ") + WeaponDamage(current) + L("\nMagazynek: ") + current.magazine +
+                    L("\nPrzeładowanie: ") + current.reloadSeconds.ToString("0.00", BiteBackText.Culture) + " s";
                 upgradeButtons[i].interactable = offer.State == BiteBackUpgradeState.Ready;
                 if (!owned)
                 {
-                    weaponNextStats[i].text = "Kup broń, aby odblokować\n5 trwałych ulepszeń.";
-                    Caption(upgradeButtons[i], "NAJPIERW KUP BROŃ");
+                    weaponNextStats[i].text = L("Kup broń, aby odblokować\n5 trwałych ulepszeń.");
+                    Caption(upgradeButtons[i], L("NAJPIERW KUP BROŃ"));
                 }
                 else if (offer.State == BiteBackUpgradeState.Maximum)
                 {
-                    weaponNextStats[i].text = "Wszystkie ulepszenia kupione.\nBroń gotowa do walki!";
-                    Caption(upgradeButtons[i], "MAKSYMALNY POZIOM");
+                    weaponNextStats[i].text = L("Wszystkie ulepszenia kupione.\nBroń gotowa do walki!");
+                    Caption(upgradeButtons[i], L("MAKSYMALNY POZIOM"));
                 }
                 else
                 {
                     var next = game.WeaponAtLevel(i, offer.Level + 1);
-                    weaponNextStats[i].text = "Następne ulepszenie " + (offer.Level + 1) + "/" + BiteBackWeaponUpgradeRules.MaxLevel +
-                        "\nObrażenia: " + current.damage.ToString("0.#") + " → " + next.damage.ToString("0.#") +
-                        (current.pellets > 1 ? " / śrut" : "") + "\nPrzeład.: " + current.reloadSeconds.ToString("0.00") +
-                        " → " + next.reloadSeconds.ToString("0.00") + " s";
-                    Caption(upgradeButtons[i], "ULEPSZ ZA " + offer.Cost + " $" +
-                        (offer.State == BiteBackUpgradeState.NotEnoughMoney ? "\nBrakuje " + (offer.Cost - game.Profile.money) + " $" : ""));
+                    weaponNextStats[i].text = L("Następne ulepszenie ") + (offer.Level + 1) + "/" + BiteBackWeaponUpgradeRules.MaxLevel +
+                        L("\nObrażenia: ") + current.damage.ToString("0.#", BiteBackText.Culture) + " → " + next.damage.ToString("0.#", BiteBackText.Culture) +
+                        (current.pellets > 1 ? L(" / śrut") : "") + L("\nPrzeład.: ") + current.reloadSeconds.ToString("0.00", BiteBackText.Culture) +
+                        " → " + next.reloadSeconds.ToString("0.00", BiteBackText.Culture) + " s";
+                    Caption(upgradeButtons[i], L("ULEPSZ ZA ") + offer.Cost + " $" +
+                        (offer.State == BiteBackUpgradeState.NotEnoughMoney ? L("\nBrakuje ") + (offer.Cost - game.Profile.money) + " $" : ""));
                 }
             }
-            armoryHint.text = "Ulepszenia są trwałe i działają w obu trybach. Płacisz dolarami zdobytymi w grze.";
+            armoryHint.text = L("Ulepszenia są trwałe i działają w obu trybach. Płacisz dolarami z portfela.");
         }
         static string WeaponDamage(WeaponSpec weapon)
-        { return weapon.damage.ToString("0.#") + (weapon.pellets > 1 ? " × " + weapon.pellets : ""); }
+        { return weapon.damage.ToString("0.#", BiteBackText.Culture) + (weapon.pellets > 1 ? " × " + weapon.pellets : ""); }
         public void MenuMessage(string text, bool success = false)
-        { armoryHint.text = text; menuAudio.Play(success ? BiteBackUISound.Confirm : BiteBackUISound.Error); }
+        { armoryHint.text = L(text); menuAudio.Play(success ? BiteBackUISound.Confirm : BiteBackUISound.Error); }
         public void ShowResults() { resultMessage = ""; SelectScreen(results); RefreshResults(); }
         public void ResultMessage(string text) { resultMessage = text; }
         public void RefreshResults()
         {
             int seconds = (int)game.Score.Seconds;
-            resultScore.text = game.Score.Total + " PKT";
-            resultStats.text = "Zombie: " + game.Score.Kills + "     Najlepsze combo: ×" + game.Score.BestCombo +
-                "\nCzas: " + seconds / 60 + ":" + (seconds % 60).ToString("00") + "     Dystans: " + (int)game.Score.MaxDistance + " m";
-            resultReward.text = "Nagroda: +" + game.LastReward + " $" + (game.RewardBonusClaimed ? "  +  bonus odebrany" : "");
-            resultWallet.text = "Portfel: " + game.Profile.money + " $  •  Nagroda została zapisana";
+            resultScore.text = game.Score.Total + L(" PKT");
+            resultStats.text = "Zombie: " + game.Score.Kills + L("     Najlepsze combo: ×") + game.Score.BestCombo +
+                L("\nCzas: ") + seconds / 60 + ":" + (seconds % 60).ToString("00") + L("     Dystans: ") + (int)game.Score.MaxDistance + " m";
+            resultReward.text = L("Nagroda: +") + game.LastReward + " $" + (game.RewardBonusClaimed ? L("  +  bonus odebrany") : "");
+            resultWallet.text = L("Portfel: ") + game.Profile.money + L(" $  •  Nagroda została zapisana");
             rewardButton.interactable = game.LastReward > 0 && !game.RewardBonusClaimed && game.Ads.RewardedReady && !game.IsTransitioning;
-            Caption(rewardButton, game.RewardBonusClaimed ? "BONUS ODEBRANY" : game.LastReward == 0 ? "BRAK DOLARÓW DO PODWOJENIA" :
-                "OBEJRZYJ REKLAMĘ • PODWÓJ DOLARY\nDodatkowo +" + game.LastReward + " $");
-            resultStatus.text = resultMessage.Length > 0 ? resultMessage : game.LastReward == 0 ?
-                "Co 100 punktów otrzymujesz 1 dolara. Spróbuj kolejnej rundy." :
-                game.RewardBonusClaimed ? "Bonus za tę rundę został już dodany do portfela." : game.Ads.Status;
+            Caption(rewardButton, game.RewardBonusClaimed ? L("BONUS ODEBRANY") : game.LastReward == 0 ? L("BRAK DOLARÓW DO PODWOJENIA") :
+                L("OBEJRZYJ REKLAMĘ • PODWÓJ DOLARY\nDodatkowo +") + game.LastReward + " $");
+            resultStatus.text = resultMessage.Length > 0 ? L(resultMessage) : game.LastReward == 0 ?
+                L("Co 100 punktów otrzymujesz 1 dolara. Spróbuj kolejnej rundy.") :
+                game.RewardBonusClaimed ? L("Bonus za tę rundę został już dodany do portfela.") : game.Ads.Status;
         }
-        public void Notice(string text) { notice.text = text; noticeUntil = Time.time + 2.5f; }
+        public void Notice(string text) { notice.text = L(text); noticeUntil = Time.time + 2.5f; }
         public void FlashDamage() { damageFlash.color = new Color(.9f, .05f, .03f, .25f); }
 
         void RefreshPacing()
@@ -512,14 +519,14 @@ namespace BiteBack.Prototype
             var pacing = game.CurrentPacing;
             if (pacing.Phase == BiteBackRunPhase.Horde)
             {
-                pacingStatus.text = "HORDA " + pacing.Wave + " • Pozostało " + PacingTime(pacing.HordeRemaining) +
-                    " • Czas hordy " + PacingTime(pacing.HordeDuration);
+                pacingStatus.text = L("HORDA ") + pacing.Wave + L(" • Pozostało ") + PacingTime(pacing.HordeRemaining) +
+                    L(" • Czas hordy ") + PacingTime(pacing.HordeDuration);
                 pacingStatus.color = new Color(1, .52f, .35f);
             }
             else
             {
-                pacingStatus.text = "Horda " + pacing.Wave + " za " + PacingTime(pacing.NextHordeIn) +
-                    " • Potrwa " + PacingTime(pacing.HordeDuration);
+                pacingStatus.text = L("Horda ") + pacing.Wave + L(" za ") + PacingTime(pacing.NextHordeIn) +
+                    L(" • Potrwa ") + PacingTime(pacing.HordeDuration);
                 pacingStatus.color = Muted;
             }
         }
@@ -545,13 +552,14 @@ namespace BiteBack.Prototype
             if (Time.unscaledTime < nextRefresh) return;
             nextRefresh = Time.unscaledTime + .15f;
             if (activeScreen == results) RefreshResults();
+            if (activeScreen == shop) RefreshShop();
             if (!game.IsPlaying) return;
             RefreshPacing();
             int seconds = (int)game.Score.Seconds;
-            stats.text = "HP " + game.Player.Health + "/100    Punkty " + game.Score.Total + "    Combo ×" + game.Score.Combo +
+            stats.text = "HP " + game.Player.Health + L("/100    Punkty ") + game.Score.Total + "    Combo ×" + game.Score.Combo +
                 "    " + seconds / 60 + ":" + (seconds % 60).ToString("00") + "    " + (int)game.Score.MaxDistance + " m";
-            ammo.text = (game.Player.Reloading ? "Przeładowanie…" : "Amunicja: " + game.Player.Ammo + "/" + game.Player.Magazine) +
-                "    Granaty: " + game.Grenades + (game.Player.BoostRemaining > 0 ? "    Obrażenia ×1.5: " + Mathf.CeilToInt(game.Player.BoostRemaining) + " s" : "");
+            ammo.text = (game.Player.Reloading ? L("Przeładowanie…") : L("Amunicja: ") + game.Player.Ammo + "/" + game.Player.Magazine) +
+                L("    Granaty: ") + game.Grenades + (game.Player.BoostRemaining > 0 ? L("    Obrażenia ×1.5: ") + Mathf.CeilToInt(game.Player.BoostRemaining) + " s" : "");
             if (Time.time > noticeUntil) notice.text = "";
         }
 
@@ -627,7 +635,7 @@ namespace BiteBack.Prototype
         {
             var text = Label("Label", parent, new Vector2(0, 1), new Vector2(x, -y), new Vector2(width, height), size, TextAnchor.UpperLeft);
             text.rectTransform.pivot = new Vector2(0, 1);
-            text.text = content; text.color = color; text.fontStyle = style;
+            Bind(text, content); text.color = color; text.fontStyle = style;
             return text;
         }
         UIButton Button(string caption, Transform parent, Vector2 anchor, Vector2 position, Vector2 size, Action clicked,
@@ -642,7 +650,7 @@ namespace BiteBack.Prototype
             var navigation = button.navigation; navigation.mode = Navigation.Mode.None; button.navigation = navigation;
             button.onClick.AddListener(() =>
             {
-                if (game.Ads.IsShowing || game.IsTransitioning) return;
+                if (game.Ads.IsShowing || game.IsTransitioning || (game.Store != null && game.Store.CheckoutOpen)) return;
                 menuAudio.Play(sound);
                 clicked();
                 if (game.Ads.IsShowing || AudioListener.pause) menuAudio.Stop();
@@ -650,7 +658,7 @@ namespace BiteBack.Prototype
             var label = Label("Caption", image.transform, Vector2.one * .5f, Vector2.zero, size - Vector2.one * 20, 25, TextAnchor.MiddleCenter);
             label.color = (color ?? Accent) == Accent ? Ink : Color.white;
             label.resizeTextForBestFit = true; label.resizeTextMinSize = 18; label.resizeTextMaxSize = 25;
-            label.fontStyle = FontStyle.Bold; label.text = caption;
+            label.fontStyle = FontStyle.Bold; Bind(label, caption);
             return button;
         }
         UIButton ButtonAt(string caption, Transform parent, float x, float y, float width, float height, Action clicked, Color color,
@@ -661,7 +669,7 @@ namespace BiteBack.Prototype
             return button;
         }
         static void Caption(UIButton button, string caption)
-        { if (button != null) button.GetComponentInChildren<Text>().text = caption; }
+        { if (button != null) button.GetComponentInChildren<Text>().text = L(caption); }
         GameObject Overlay(string name, float alpha)
         {
             var panel = Full(name, safe);
@@ -711,7 +719,7 @@ namespace BiteBack.Prototype
             var handle = Box("Handle", background.transform, Vector2.one * .5f, Vector2.zero, new Vector2(82, 82), Accent);
             handle.sprite = circle; handle.raycastTarget = false;
             var label = Label(title, background.transform, new Vector2(.5f, 0), new Vector2(0, -26), new Vector2(250, 40), 22, TextAnchor.MiddleCenter);
-            label.text = title;
+            Bind(label, title);
             var stick = (floating ? touchZone.gameObject : background.gameObject).AddComponent<BiteBackStick>();
             stick.handle = handle.rectTransform;
             if (floating) stick.ConfigureFloating(background.rectTransform);

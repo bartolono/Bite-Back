@@ -63,6 +63,8 @@ namespace BiteBack.Prototype
         public int lastRunReward;
         public bool lastRunBonusClaimed;
         public int completedRuns;
+        public bool noForcedAds;
+        public List<BiteBackPurchaseStamp> purchases = new List<BiteBackPurchaseStamp>();
 
         public void Sanitize()
         {
@@ -81,6 +83,7 @@ namespace BiteBack.Prototype
             if (selected < 0 || selected >= 3 || !unlocked[selected]) selected = 0;
             lastRunReward = Math.Max(0, lastRunReward);
             completedRuns = Math.Max(0, completedRuns);
+            if (purchases == null) purchases = new List<BiteBackPurchaseStamp>();
         }
 
         public bool RecordRun(string runId, int reward, int score)

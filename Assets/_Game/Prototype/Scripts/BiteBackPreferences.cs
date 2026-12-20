@@ -9,6 +9,7 @@ namespace BiteBack.Prototype
         const string VolumeKey = "BiteBack.Options.Volume.v1";
         const string FrameRateKey = "BiteBack.Options.FPS.v1";
         const string FireModeKey = "BiteBack.Options.FireMode.v1";
+        const string LanguageKey = "BiteBack.Options.Language.v1";
         public float Volume { get; private set; }
         public int FrameRate { get; private set; }
         public BiteBackFireMode FireMode { get; private set; }
@@ -16,6 +17,8 @@ namespace BiteBack.Prototype
 
         public void Load()
         {
+            SetLanguage((BiteBackLanguage)PlayerPrefs.GetInt(LanguageKey,
+                Application.systemLanguage == SystemLanguage.Polish ? 0 : 1));
             float volume = PlayerPrefs.GetFloat(VolumeKey, 1);
             SetVolume(float.IsNaN(volume) || float.IsInfinity(volume) ? 1 : volume);
             SetFrameRate(PlayerPrefs.GetInt(FrameRateKey, 60));
@@ -44,5 +47,10 @@ namespace BiteBack.Prototype
         }
 
         public void Save() { PlayerPrefs.Save(); }
+        public void SetLanguage(BiteBackLanguage language)
+        {
+            BiteBackText.Language = language == BiteBackLanguage.Polish ? BiteBackLanguage.Polish : BiteBackLanguage.English;
+            PlayerPrefs.SetInt(LanguageKey, (int)BiteBackText.Language);
+        }
     }
 }

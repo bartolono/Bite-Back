@@ -87,8 +87,10 @@ namespace BiteBack.Prototype
         bool configured, initialized, initializing, disposed, previousAudioPause;
         float nextInitialize, initializeStarted;
         public bool IsShowing { get; private set; }
+        public bool SuppressInterstitials { get; set; }
         public bool RewardedReady { get { return initialized && rewarded.ready && !IsShowing; } }
-        public string Status { get; private set; } = "Reklamy są niedostępne. Możesz grać dalej.";
+        string status = "Reklamy są niedostępne. Możesz grać dalej.";
+        public string Status { get { return BiteBackText.Get(status); } private set { status = value; } }
 
         public void Initialize()
         {
@@ -162,7 +164,7 @@ namespace BiteBack.Prototype
                 return;
             }
             TickLoad(rewarded, now);
-            if (config.enableInterstitials) TickLoad(interstitial, now);
+            if (config.enableInterstitials && !SuppressInterstitials) TickLoad(interstitial, now);
         }
 
         void TickLoad(Slot slot, float now)
@@ -200,7 +202,7 @@ namespace BiteBack.Prototype
 
         public bool TryShowInterstitial(Action<BiteBackAdResult> completed)
         {
-            if (config == null || !config.enableInterstitials || pacing == null ||
+            if (SuppressInterstitials || config == null || !config.enableInterstitials || pacing == null ||
                 !pacing.CanShowInterstitial(Time.realtimeSinceStartup, config.completedRunsBetweenAds,
                     config.minimumSecondsBetweenAds)) return false;
             return TryShow(interstitial, completed);

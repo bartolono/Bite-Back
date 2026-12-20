@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.IO;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -17,6 +18,8 @@ namespace BiteBack.Prototype
         public BiteBackWorld World { get; private set; }
         public BiteBackUI UI { get; private set; }
         public BiteBackAds Ads { get; private set; }
+        public BiteBackStore Store { get; private set; }
+        public bool ProfileStorageReady { get; private set; }
         public BiteBackCombatFeedback Feedback { get; private set; }
         public BiteBackAutoAim AutoAim { get; private set; }
         public BiteBackPreferences Preferences { get; private set; }
@@ -29,6 +32,12 @@ namespace BiteBack.Prototype
         public int LastReward { get; private set; }
         public int Seed { get; private set; }
         const string SaveKey = "BiteBack.Prototype.Profile.v1";
+        BiteBackProfileRepository profileRepository;
+        [Serializable] sealed class ProfileFile
+        {
+            public string format = "BiteBack.Profile.2";
+            public LocalProfile profile;
+        }
         BiteBackZombie[] enemies;
         internal BiteBackZombie[] Zombies { get { return enemies; } }
         LineRenderer[] tracers;
@@ -76,6 +85,21 @@ namespace BiteBack.Prototype
             catch (Exception) { Profile = null; }
             if (Profile == null) Profile = new LocalProfile();
             Profile.Sanitize();
+            // Migrate the existing wallet once. Purchases and wallet subsequently share
+            // a single atomic snapshot; the old PlayerPrefs value remains a migration backup.
+            try
+            {
+                profileRepository = new BiteBackProfileRepository(
+                    Path.Combine(Application.persistentDataPath, "BiteBack.Profile.v2.json"), Profile,
+                    value => JsonUtility.ToJson(new ProfileFile { profile = value }), ReadProfile);
+                Profile = profileRepository.Profile;
+                ProfileStorageReady = true;
+            }
+            catch (Exception error)
+            {
+                ProfileStorageReady = false;
+                Debug.LogError("Bite Back: profile unavailable; purchases disabled (" + error.GetType().Name + ").");
+            }
             var upgradeSettings = Resources.Load<BiteBackWeaponUpgradeSettings>("BiteBackWeaponUpgradeSettings");
             WeaponUpgrades = new BiteBackWeaponUpgradeRules(upgradeSettings == null ? null : upgradeSettings.CreateConfig());
             if (sceneCamera == null) sceneCamera = Camera.main;
@@ -132,6 +156,9 @@ namespace BiteBack.Prototype
             }
             Ads = new GameObject("Unity Ads").AddComponent<BiteBackAds>();
             Ads.transform.SetParent(transform, false);
+            Ads.SuppressInterstitials = Profile.noForcedAds;
+            Store = new GameObject("Google Play Store").AddComponent<BiteBackStore>();
+            Store.transform.SetParent(transform, false);
             UI = new GameObject("Bite Back UI").AddComponent<BiteBackUI>();
             UI.transform.SetParent(transform);
             UI.Initialize(this);
@@ -141,6 +168,7 @@ namespace BiteBack.Prototype
             PositionCamera(true);
             initialized = true;
             Ads.Initialize();
+            Store.Initialize(this);
         }
 
         void RebuildWorld()
@@ -193,7 +221,7 @@ namespace BiteBack.Prototype
             CurrentPacing = plan.Pacing;
             if (CurrentPacing.Phase == BiteBackRunPhase.Horde &&
                 (previousPacing.Phase != BiteBackRunPhase.Horde || previousPacing.Wave != CurrentPacing.Wave))
-                UI.Notice("Nadciąga horda " + CurrentPacing.Wave + "!");
+                UI.Notice(BiteBackText.Get("Nadciąga horda ") + CurrentPacing.Wave + "!");
             SpawnEnemies(plan, position);
             foreach (var pickup in pickups)
             {
@@ -204,9 +232,9 @@ namespace BiteBack.Prototype
                 if (pickup.kind == 0 && Player.Health >= 100) continue;
                 if (pickup.kind == 2 && Grenades >= 3) continue;
                 pickup.active = false; pickup.view.SetActive(false);
-                if (pickup.kind == 0) { Player.Heal(); UI.Notice("Apteczka +30 HP"); }
-                else if (pickup.kind == 1) { Player.Boost(); UI.Notice("Obrażenia x1.5 przez 10 sekund"); }
-                else { Grenades++; UI.Notice("Granat +1"); }
+                if (pickup.kind == 0) { Player.Heal(); UI.Notice(BiteBackText.Get("Apteczka +30 HP")); }
+                else if (pickup.kind == 1) { Player.Boost(); UI.Notice(BiteBackText.Get("Obrażenia x1.5 przez 10 sekund")); }
+                else { Grenades++; UI.Notice(BiteBackText.Get("Granat +1")); }
                 Feedback.PickupCollected(pickup.position, pickup.kind);
             }
         }
@@ -245,7 +273,7 @@ namespace BiteBack.Prototype
                     else if (type == BiteBackZombieType.Brute) livingBrutes++;
                     if (zombieTypeDirector.MarkSpawned(type))
                         UI.Notice(type == BiteBackZombieType.Runner ?
-                            "Biegacz — szybki, ale mniej wytrzymały!" : "Twardziel — wolny, wytrzymały i mocno uderza!");
+                            BiteBackText.Get("Biegacz — szybki, ale mniej wytrzymały!") : BiteBackText.Get("Twardziel — wolny, wytrzymały i mocno uderza!"));
                     spawned = true;
                     break;
                 }
@@ -392,12 +420,12 @@ namespace BiteBack.Prototype
                 if (result == BiteBackAdResult.Completed && Profile.TryClaimRunBonus(receipt, out bonus))
                 {
                     SaveProfile();
-                    UI.ResultMessage("Odebrano bonus: +" + bonus + " $. Zapisano w portfelu.");
+                    UI.ResultMessage(BiteBackText.Get("Odebrano bonus: +") + bonus + BiteBackText.Get(" $. Zapisano w portfelu."));
                 }
                 else if (result == BiteBackAdResult.Skipped)
-                    UI.ResultMessage("Reklama przerwana. Podstawowa nagroda pozostaje w portfelu.");
+                    UI.ResultMessage(BiteBackText.Get("Reklama przerwana. Podstawowa nagroda pozostaje w portfelu."));
                 else if (result == BiteBackAdResult.Failed)
-                    UI.ResultMessage("Nie udało się wyświetlić reklamy. Możesz spróbować ponownie.");
+                    UI.ResultMessage(BiteBackText.Get("Nie udało się wyświetlić reklamy. Możesz spróbować ponownie."));
                 UI.RefreshResults();
             })) UI.ResultMessage(Ads.Status);
         }
@@ -420,7 +448,7 @@ namespace BiteBack.Prototype
             if (!initialized || State != PrototypeState.Menu || IsTransitioning || Ads.IsShowing || index < 0 || index >= 3) return;
             if (Profile.Buy(index, settings.weapons[index].price))
             { SaveProfile(); Player.ResetPlayer(WeaponFor(index)); UI.RefreshMenu(); PositionCamera(true); }
-            else UI.MenuMessage("Za malo dolarow. Zdobadz punkty w kolejnej rundzie.");
+            else UI.MenuMessage(BiteBackText.Get("Za malo dolarow. Zdobadz punkty w kolejnej rundzie."));
         }
         public WeaponSpec WeaponAtLevel(int index, int level)
         {
@@ -443,21 +471,56 @@ namespace BiteBack.Prototype
                 if (Profile.selected == offer.WeaponIndex)
                 { Player.ResetPlayer(WeaponFor(Profile.selected)); PositionCamera(true); }
                 UI.RefreshMenu();
-                UI.MenuMessage(settings.weapons[offer.WeaponIndex].title + ": ulepszenie " +
+                UI.MenuMessage(BiteBackText.Get(settings.weapons[offer.WeaponIndex].title) + BiteBackText.Get(": ulepszenie ") +
                     WeaponUpgrades.LevelOf(Profile, offer.WeaponIndex) + "/" + BiteBackWeaponUpgradeRules.MaxLevel +
-                    " zapisane. Koszt: " + offer.Cost + " $.", true);
+                    BiteBackText.Get(" zapisane. Koszt: ") + offer.Cost + " $.", true);
                 return;
             }
             UI.RefreshMenu();
-            UI.MenuMessage(result == BiteBackUpgradeState.NotEnoughMoney ? "Za mało dolarów na to ulepszenie." :
-                result == BiteBackUpgradeState.Locked ? "Najpierw odblokuj tę broń." :
-                result == BiteBackUpgradeState.Maximum ? "Ta broń ma już wszystkie ulepszenia." :
-                "Oferta została odświeżona. Sprawdź aktualną cenę i poziom broni.");
+            UI.MenuMessage(result == BiteBackUpgradeState.NotEnoughMoney ? BiteBackText.Get("Za mało dolarów na to ulepszenie.") :
+                result == BiteBackUpgradeState.Locked ? BiteBackText.Get("Najpierw odblokuj tę broń.") :
+                result == BiteBackUpgradeState.Maximum ? BiteBackText.Get("Ta broń ma już wszystkie ulepszenia.") :
+                BiteBackText.Get("Oferta została odświeżona. Sprawdź aktualną cenę i poziom broni."));
         }
         public void SaveProfile()
         {
-            if (Profile != null) PlayerPrefs.SetString(SaveKey, JsonUtility.ToJson(Profile));
+            if (Profile != null && ProfileStorageReady)
+            {
+                try { profileRepository.Save(); }
+                catch (Exception error) { Debug.LogWarning("Bite Back: profile save failed (" + error.GetType().Name + ")."); }
+            }
             PlayerPrefs.Save();
+        }
+        static LocalProfile ReadProfile(string json)
+        {
+            var saved = JsonUtility.FromJson<ProfileFile>(json);
+            if (saved == null || saved.format != "BiteBack.Profile.2" || saved.profile == null)
+                throw new InvalidDataException("Invalid Bite Back profile");
+            return saved.profile;
+        }
+        public bool TryGrantPurchase(string product, string transaction, int quantity)
+        {
+            if (!ProfileStorageReady) return false;
+            try
+            {
+                if (!profileRepository.Grant(product, transaction, quantity)) return false;
+                RefreshShopProfile(); return true;
+            }
+            catch (Exception error) { PurchaseSaveFailed(error); return false; }
+        }
+        public bool TrySetNoForcedAds(bool owned)
+        {
+            if (!ProfileStorageReady) return false;
+            try { profileRepository.SetNoForcedAds(owned); RefreshShopProfile(); return true; }
+            catch (Exception error) { PurchaseSaveFailed(error); return false; }
+        }
+        static void PurchaseSaveFailed(Exception error)
+        { Debug.LogWarning("Bite Back: purchase not confirmed; save failed (" + error.GetType().Name + ")."); }
+        void RefreshShopProfile()
+        {
+            Profile = profileRepository.Profile;
+            Ads.SuppressInterstitials = Profile.noForcedAds;
+            UI.RefreshMenu();
         }
         void ClearEffects()
         {
