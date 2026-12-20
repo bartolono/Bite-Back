@@ -8,7 +8,7 @@ This is my Unity game project created as part of my studies at WSB Merito Univer
 
 **Bite Back** is a low-poly, isometric zombie survival shooter for Android. Explore a procedurally generated city, survive increasingly difficult hordes and earn money to unlock and upgrade weapons.
 
-The game interface is currently in Polish. The project is still in development.
+The project is still in development.
 
 ## List of contents
 
