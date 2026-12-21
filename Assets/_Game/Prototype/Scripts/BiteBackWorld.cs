@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace BiteBack.Prototype
@@ -9,8 +10,9 @@ namespace BiteBack.Prototype
         public void Generate(int seed, BiteBackSettings settings)
         {
             Grid = new CityGrid(seed);
-            Navigation = new BiteBackNavigation(Grid);
+            var obstacles = new List<BiteBackNavRect>();
             var rng = new System.Random(seed ^ 12345);
+            var buildingScale = Resources.Load<BiteBackBuildingScaleSettings>("BiteBackBuildingScaleSettings");
             float size = CityGrid.Size * CityGrid.CellSize;
             BiteBackVisuals.Primitive("Pavement", PrimitiveType.Cube, transform,
                 new Vector3(0, -.5f, 0), new Vector3(size, 1, size),
@@ -18,7 +20,11 @@ namespace BiteBack.Prototype
             GenerateRoads(settings);
             foreach (var lot in Grid.Lots)
             {
-                float height = 2.8f + (float)rng.NextDouble() * 2.2f;
+                // Keep the existing model sequence for fixed seeds after removing random heights.
+                rng.NextDouble();
+                BuildingVisual visual = settings.buildings.Length == 0 ? null : settings.buildings[rng.Next(settings.buildings.Length)];
+                float height = buildingScale == null ? BiteBackBuildingScaleSettings.DefaultBuildingHeight
+                    : buildingScale.HeightFor(visual == null ? null : visual.model);
                 Vector3 p = Position(lot.X, lot.Z) + new Vector3((lot.Width - 1) * CityGrid.CellSize / 2, 0,
                     (lot.Depth - 1) * CityGrid.CellSize / 2);
                 var root = new GameObject("Building " + lot.X + " " + lot.Z);
@@ -26,16 +32,24 @@ namespace BiteBack.Prototype
                 root.transform.localPosition = p;
                 float width = lot.Width * CityGrid.CellSize - .12f;
                 float depth = lot.Depth * CityGrid.CellSize - .12f;
-                var box = root.AddComponent<BoxCollider>();
-                box.center = Vector3.up * height / 2;
-                box.size = new Vector3(width, height, depth);
-                BuildingVisual visual = settings.buildings.Length == 0 ? null : settings.buildings[rng.Next(settings.buildings.Length)];
+                // Use one factor for X/Y/Z; height drives scale until a plot limit is reached.
                 var model = visual == null ? null : BiteBackVisuals.Model(visual.model, root.transform,
-                    visual.material, height, width - .15f, depth - .15f, true);
+                    visual.material, height, width - .38f, depth - .38f, false);
                 if (model == null)
                     BiteBackVisuals.Primitive("Building placeholder", PrimitiveType.Cube, root.transform,
-                        Vector3.up * height / 2, new Vector3(width, height, depth), settings.wallMaterial);
+                        Vector3.up * height / 2, new Vector3(8, height, 8), settings.wallMaterial);
+                Bounds bounds;
+                if (!BiteBackVisuals.GeometryBounds(root.transform, out bounds))
+                    bounds = new Bounds(Vector3.up * height / 2, new Vector3(8, height, 8));
+                var box = root.AddComponent<BoxCollider>();
+                box.center = bounds.center;
+                box.size = bounds.size;
+                obstacles.Add(new BiteBackNavRect(p.x + bounds.center.x, p.z + bounds.center.z, bounds.size.x, bounds.size.z));
+
             }
+            Grid.SetBuildingObstacles(obstacles);
+            Navigation = new BiteBackNavigation(Grid);
+            UpdateTarget(Vector3.zero);
             float edge = (CityGrid.Size / 2) * CityGrid.CellSize;
             BiteBackVisuals.Primitive("Boundary north", PrimitiveType.Cube, transform,
                 new Vector3(0, 1, edge), new Vector3(size, 2, CityGrid.CellSize), settings.wallMaterial, true);
@@ -84,7 +98,7 @@ namespace BiteBack.Prototype
         { return new Vector2Int(Mathf.FloorToInt(p.x / CityGrid.CellSize + CityGrid.Size / 2 + .5f),
             Mathf.FloorToInt(p.z / CityGrid.CellSize + CityGrid.Size / 2 + .5f)); }
         public void UpdateTarget(Vector3 player)
-        { var c = Cell(player); Grid.RebuildDistances(c.x, c.y); }
+        { Navigation.UpdateTarget(new BiteBackNavPoint(player.x, player.z)); }
         public Vector3 NextWaypoint(Vector3 from, Vector3 player, int routeBias = 0, bool recenter = false)
         {
             BiteBackNavPoint point;
@@ -95,7 +109,7 @@ namespace BiteBack.Prototype
         {
             for (int attempt = 0; attempt < 100; attempt++)
             {
-                int x = Random.Range(1, CityGrid.Size - 1), z = Random.Range(1, CityGrid.Size - 1);
+                int x = UnityEngine.Random.Range(1, CityGrid.Size - 1), z = UnityEngine.Random.Range(1, CityGrid.Size - 1);
                 if (!Grid.IsOpen(x, z) || Grid.Distance[CityGrid.Index(x, z)] < 0) continue;
                 point = Position(x, z);
                 float distance = Vector3.Distance(origin, point);

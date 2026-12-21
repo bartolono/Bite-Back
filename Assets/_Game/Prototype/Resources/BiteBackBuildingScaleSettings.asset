@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d488431e117744fdaa92ae5105621d2b, type: 3}
+  m_Name: BiteBackBuildingScaleSettings
+  m_EditorClassIdentifier: Assembly-CSharp::BiteBack.Prototype.BiteBackBuildingScaleSettings
+  doorwayHeight: 2.2
+  fallbackBuildingHeight: 5.5
+  profiles:
+  - model: {fileID: 919132149155446097, guid: 26ad2eb1fc5b31341a748bdcd268f336, type: 3}
+    sourceModelHeight: 0.833541
+    sourceDoorHeight: 0.27
+  - model: {fileID: 919132149155446097, guid: 15a6f8d205ff97544a191414e737c0cc, type: 3}
+    sourceModelHeight: 1.1375
+    sourceDoorHeight: 0.27
+  - model: {fileID: 919132149155446097, guid: f41062b248ead784ebcb2d4ecaa78c78, type: 3}
+    sourceModelHeight: 1.2375
+    sourceDoorHeight: 0.27
+  - model: {fileID: 919132149155446097, guid: c38ea40f9881940449d2e43d3c204d47, type: 3}
+    sourceModelHeight: 0.7375
+    sourceDoorHeight: 0.27
+  - model: {fileID: 919132149155446097, guid: c97b6cae6fea10949958a824c72368f5, type: 3}
+    sourceModelHeight: 1.293
+    sourceDoorHeight: 0.27
+  - model: {fileID: 919132149155446097, guid: c6dff56190a8f254aab24a8970dd76e7, type: 3}
+    sourceModelHeight: 1.293
+    sourceDoorHeight: 0.27
+  - model: {fileID: 919132149155446097, guid: 44f1e2ae8102cd6409bf7a21ad5c8e37, type: 3}
+    sourceModelHeight: 1.47
+    sourceDoorHeight: 0.27
+  - model: {fileID: 919132149155446097, guid: c9e708d9a6a5c4d41a6a56fbfdae25f6, type: 3}
+    sourceModelHeight: 1.414552
+    sourceDoorHeight: 0.27

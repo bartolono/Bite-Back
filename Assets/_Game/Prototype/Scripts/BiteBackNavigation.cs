@@ -20,7 +20,7 @@ namespace BiteBack.Prototype
     // This grid is immutable for a round; construct a new navigator when generating a city.
     public sealed class BiteBackNavigation
     {
-        public const float Clearance = .34f;
+        public const float Clearance = BiteBackNavRect.Clearance;
         public const float Spacing = .85f;
         const float Limit = (CityGrid.Size / 2 - .5f) * CityGrid.CellSize - Clearance;
         readonly CityGrid grid;
@@ -34,20 +34,9 @@ namespace BiteBack.Prototype
         {
             grid = source ?? throw new ArgumentNullException(nameof(source));
             var rows = new List<Obstacle>();
-            for (int z = 1; z < CityGrid.Size - 1; z++)
-                for (int x = 1; x < CityGrid.Size - 1; x++)
-                {
-                    if (grid.IsOpen(x, z)) continue;
-                    int first = x;
-                    while (x + 1 < CityGrid.Size - 1 && !grid.IsOpen(x + 1, z)) x++;
-                    rows.Add(new Obstacle
-                    {
-                        MinX = Center(first) - CityGrid.CellSize / 2 - Clearance,
-                        MaxX = Center(x) + CityGrid.CellSize / 2 + Clearance,
-                        MinZ = Center(z) - CityGrid.CellSize / 2 - Clearance,
-                        MaxZ = Center(z) + CityGrid.CellSize / 2 + Clearance
-                    });
-                }
+            foreach (var b in grid.CollisionRects)
+                rows.Add(new Obstacle { MinX = b.MinX - Clearance, MaxX = b.MaxX + Clearance,
+                    MinZ = b.MinZ - Clearance, MaxZ = b.MaxZ + Clearance });
             obstacles = rows.ToArray();
         }
 
@@ -82,27 +71,87 @@ namespace BiteBack.Prototype
             return enter <= leave;
         }
 
+        public void UpdateTarget(BiteBackNavPoint target)
+        {
+            int x, z;
+            if (TryOpenCell(target, false, out x, out z)) grid.RebuildDistances(x, z);
+        }
+
+        bool TryOpenCell(BiteBackNavPoint point, bool clearSegment, out int x, out int z)
+        {
+            x = Cell(point.X); z = Cell(point.Z);
+            if (grid.IsOpen(x, z) && (!clearSegment || ClearPath(point, new BiteBackNavPoint(Center(x), Center(z))))) return true;
+            float best = float.MaxValue;
+            int cx = x, cz = z;
+            for (int dz = -3; dz <= 3; dz++)
+                for (int dx = -3; dx <= 3; dx++)
+                {
+                    int nx = cx + dx, nz = cz + dz;
+                    if (!grid.IsOpen(nx, nz)) continue;
+                    var center = new BiteBackNavPoint(Center(nx), Center(nz));
+                    float distance = (center - point).LengthSquared;
+                    if (distance >= best || (clearSegment && !ClearPath(point, center))) continue;
+                    best = distance; x = nx; z = nz;
+                }
+            return best < float.MaxValue;
+        }
+
+        bool ClearSightLine(BiteBackNavPoint from, BiteBackNavPoint target)
+        {
+            foreach (var b in grid.CollisionRects)
+            {
+                float enter = 0, leave = 1;
+                if (Slab(from.X, target.X - from.X, b.MinX, b.MaxX, ref enter, ref leave) &&
+                    Slab(from.Z, target.Z - from.Z, b.MinZ, b.MaxZ, ref enter, ref leave)) return false;
+            }
+            return true;
+        }
+
+        BiteBackNavPoint SafeApproach(BiteBackNavPoint from, BiteBackNavPoint target)
+        {
+            float low = 0, high = 1;
+            for (int i = 0; i < 14; i++)
+            {
+                float t = (low + high) / 2;
+                if (ClearPath(from, from + (target - from) * t)) low = t; else high = t;
+            }
+            return from + (target - from) * low;
+        }
+
         public bool TryWaypoint(BiteBackNavPoint from, BiteBackNavPoint target, int routeBias,
             bool recenter, out BiteBackNavPoint waypoint)
         {
             waypoint = from;
             if (!Finite(from) || !Finite(target) || !ClearPath(from, from)) return false;
-            int x = Cell(from.X), z = Cell(from.Z), gx = Cell(target.X), gz = Cell(target.Z);
-            if (!grid.IsOpen(x, z) || !grid.IsOpen(gx, gz)) return false;
+            if (ClearPath(from, target)) { waypoint = target; return true; }
+            // The final few centimetres may be inside the conservative body-radius margin.
+            // Follow real line of sight into a partial cell instead of oscillating back to its centre.
+            if (ClearSightLine(from, target))
+            {
+                var approach = SafeApproach(from, target);
+                if ((approach - target).LengthSquared < .16f && (approach - from).LengthSquared > .000001f)
+                { waypoint = approach; return true; }
+            }
+            int x = Cell(from.X), z = Cell(from.Z), gx, gz;
+            if (!TryOpenCell(target, false, out gx, out gz)) return false;
+            if (!grid.IsOpen(x, z))
+            {
+                if (!TryOpenCell(from, true, out x, out z)) return false;
+                waypoint = new BiteBackNavPoint(Center(x), Center(z));
+                return true;
+            }
             grid.RebuildDistances(gx, gz);
             if (grid.Distance[CityGrid.Index(x, z)] < 0) return false;
-            if (ClearPath(from, target)) { waypoint = target; return true; }
             var center = new BiteBackNavPoint(Center(x), Center(z));
             if (recenter && (center - from).LengthSquared > .04f && ClearPath(from, center))
             { waypoint = center; return true; }
             if (x == gx && z == gz)
             {
-                // The player can hug a wall more tightly than our conservative clearance.
-                float half = CityGrid.CellSize / 2 - Clearance - .01f;
-                var reachable = new BiteBackNavPoint(Math.Max(center.X - half, Math.Min(center.X + half, target.X)),
-                    Math.Max(center.Z - half, Math.Min(center.Z + half, target.Z)));
-                if (!ClearPath(from, reachable)) return false;
-                waypoint = reachable; return true;
+                // A player can stand in the free portion of a partially covered grid cell.
+                // Approach the actual collider instead of stopping at an invisible cell edge.
+                waypoint = SafeApproach(from, target);
+                return (waypoint - from).LengthSquared > .000001f;
+
             }
             bool found = false;
             // Look ahead through up to four cells, but never cut a blocked corner.

@@ -134,15 +134,16 @@ namespace BiteBack.Prototype
     // One shared breadth-first distance field for all enemies. No NavMesh package required.
     public sealed class CityGrid
     {
-        public const int Size = 31;
+        public const int Size = 35;
         public const float CellSize = 2.5f;
-        public const int RoadTileCount = 14;
+        public const int RoadTileCount = 16;
         public const float RoadTileCells = 2;
         public static float RoadCell(int tile) { return 2.5f + tile * RoadTileCells; }
-        public static bool IsRoadAxis(int tile) { return tile >= 2 && tile <= 11 && (tile - 2) % 3 == 0; }
+        public static bool IsRoadAxis(int tile) { return tile >= 0 && tile < RoadTileCount && tile % 5 == 0; }
         public readonly bool[] Walkable = new bool[Size * Size];
         public readonly int[] Distance = new int[Size * Size];
         public readonly List<BuildingLot> Lots = new List<BuildingLot>();
+        public readonly List<BiteBackNavRect> CollisionRects = new List<BiteBackNavRect>();
         readonly int[] queue = new int[Size * Size];
         static readonly int[] DX = { 1, -1, 0, 0 };
         static readonly int[] DZ = { 0, 0, 1, -1 };
@@ -153,18 +154,36 @@ namespace BiteBack.Prototype
             var rng = new Random(seed);
             for (int z = 1; z < Size - 1; z++)
                 for (int x = 1; x < Size - 1; x++) Walkable[Index(x, z)] = true;
-            for (int z = 2; z < Size - 2; z += 6)
-                for (int x = 2; x < Size - 2; x += 6)
+            // Twenty-metre blocks accommodate the original model proportions.
+            for (int z = 4; z <= 24; z += 10)
+                for (int x = 4; x <= 24; x += 10)
                 {
-                    int w = rng.Next(2, 5), d = rng.Next(2, 5);
-                    if (x <= 17 && x + w >= 13 && z <= 17 && z + d >= 13) continue;
-                    if (rng.NextDouble() < .15) continue;
-                    var lot = new BuildingLot(x, z, w, d);
-                    Lots.Add(lot);
-                    for (int zz = z; zz < z + d; zz++)
-                        for (int xx = x; xx < x + w; xx++) Walkable[Index(xx, zz)] = false;
+                    if (x == 14 && z == 14) continue; // Keep the starting square open.
+                    if (rng.NextDouble() < .1) continue;
+                    Lots.Add(new BuildingLot(x, z, 8, 8));
+                    CollisionRects.Add(new BiteBackNavRect(
+                        (x + 3.5f - Size / 2) * CellSize, (z + 3.5f - Size / 2) * CellSize, 19.5f, 19.5f));
                 }
+            SetBuildingObstacles(CollisionRects.ToArray());
             RebuildDistances(Size / 2, Size / 2);
+        }
+
+        public void SetBuildingObstacles(IEnumerable<BiteBackNavRect> rectangles)
+        {
+            CollisionRects.Clear();
+            CollisionRects.AddRange(rectangles);
+            for (int z = 0; z < Size; z++)
+                for (int x = 0; x < Size; x++)
+                {
+                    bool open = x > 0 && z > 0 && x < Size - 1 && z < Size - 1;
+                    if (open)
+                        foreach (var b in CollisionRects)
+                            if (b.ContainsCenter((x - Size / 2) * CellSize, (z - Size / 2) * CellSize))
+                            { open = false; break; }
+                    Walkable[Index(x, z)] = open;
+                    Distance[Index(x, z)] = -1;
+                }
+            goalX = goalZ = int.MinValue;
         }
 
         public static int Index(int x, int z) { return z * Size + x; }
