@@ -38,7 +38,7 @@ namespace BiteBack.Prototype
         {
             distanceSquared = 0;
             var enemy = enemies[index];
-            if (enemy == null || !enemy.isActiveAndEnabled || !enemy.gameObject.activeInHierarchy || game.sceneCamera == null)
+            if (enemy == null || !enemy.IsAlive || game.sceneCamera == null)
                 return false;
             Vector3 viewport = game.sceneCamera.WorldToViewportPoint(enemy.transform.position + Vector3.up * .9f);
             if (viewport.z <= game.sceneCamera.nearClipPlane || viewport.z >= game.sceneCamera.farClipPlane ||
@@ -50,6 +50,7 @@ namespace BiteBack.Prototype
 
         public bool HasLineOfFire(int index)
         {
+            if (enemies[index] == null || !enemies[index].IsAlive) return false;
             Vector3 delta = enemies[index].transform.position - origin; delta.y = 0;
             float distance = delta.magnitude;
             if (distance <= .05f) return false;

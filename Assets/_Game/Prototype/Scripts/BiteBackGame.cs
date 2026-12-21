@@ -260,6 +260,12 @@ namespace BiteBack.Prototype
                 BiteBackZombie available = null;
                 foreach (var enemy in enemies)
                     if (!enemy.gameObject.activeSelf) { available = enemy; break; }
+                // A cosmetic fall must not lower the director's living enemy budget.
+                // Prefer an inactive slot, then shorten the oldest corpse's animation.
+                if (available == null)
+                    foreach (var enemy in enemies)
+                        if (enemy.CanRecycle && (available == null || enemy.DefeatedAt < available.DefeatedAt))
+                            available = enemy;
                 if (available == null) return;
                 bool spawned = false;
                 for (int attempt = 0; attempt < 8; attempt++)
@@ -364,7 +370,7 @@ namespace BiteBack.Prototype
             Feedback.Explode(target);
             foreach (var enemy in enemies)
             {
-                if (!enemy.gameObject.activeSelf || (enemy.transform.position - target).sqrMagnitude > 25) continue;
+                if (!enemy.IsAlive || (enemy.transform.position - target).sqrMagnitude > 25) continue;
                 Vector3 center = target + Vector3.up * .8f;
                 Vector3 end = enemy.transform.position + Vector3.up * .8f;
                 RaycastHit hit;

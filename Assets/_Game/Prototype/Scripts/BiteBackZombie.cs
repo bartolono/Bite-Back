@@ -7,9 +7,15 @@ namespace BiteBack.Prototype
         BiteBackGame game;
         CharacterController motor;
         Animator animator;
+        BiteBackHumanoidPose handPose;
+        BiteBackMeleeAttack melee;
         BiteBackHitFlash hitFlash;
         Transform visualRoot;
-        float health, maxHealth, speed, nextAttack, attackInterval;
+        float health, maxHealth, speed, attackInterval, animationSpeed;
+        float deathElapsed;
+        bool canAnimate;
+        Quaternion deathStartRotation;
+        const float AttackRange = 1.05f;
         BiteBackHealthBarState healthBar;
         int attackDamage, killPoints;
         float nextPath, progressCheckAt, recoveringUntil;
@@ -20,6 +26,8 @@ namespace BiteBack.Prototype
         public int SpawnRevision { get; private set; }
         public float ExpectedVisualHeight { get; private set; } = 1.65f;
         public bool IsAlive { get { return !dead && isActiveAndEnabled && motor != null && motor.enabled; } }
+        public bool CanRecycle { get { return dead; } }
+        public float DefeatedAt { get; private set; }
         public BiteBackHealthBarFrame GetHealthBarFrame(double gameTime) { return healthBar.Evaluate(gameTime); }
         public void Initialize(BiteBackGame owner, int index)
         {
@@ -33,6 +41,8 @@ namespace BiteBack.Prototype
             visualRoot = new GameObject("Zombie Appearance").transform;
             visualRoot.SetParent(transform, false);
             animator = BiteBackVisuals.Character(visualRoot, game.settings, game.settings.zombieMaterial);
+            canAnimate = animator != null && animator.enabled && animator.runtimeAnimatorController != null;
+            handPose = BiteBackHumanoidPose.Attach(animator, visualRoot);
             hitFlash = gameObject.AddComponent<BiteBackHitFlash>();
             hitFlash.Initialize(visualRoot, game.Feedback.HitFlashMaterial);
             gameObject.SetActive(false);
@@ -40,10 +50,16 @@ namespace BiteBack.Prototype
         public void Spawn(Vector3 position, BiteBackZombieSpawn spawn)
         {
             motor.enabled = false;
-            transform.position = position;
+            transform.SetPositionAndRotation(position, Quaternion.identity);
             Type = spawn.Type; killPoints = spawn.KillPoints;
             ExpectedVisualHeight = 1.65f * spawn.HeightScale;
             visualRoot.localScale = new Vector3(spawn.WidthScale, spawn.HeightScale, spawn.WidthScale);
+            visualRoot.localPosition = Vector3.zero;
+            visualRoot.localRotation = Quaternion.identity;
+            deathElapsed = 0;
+            DefeatedAt = float.PositiveInfinity;
+            melee.Reset();
+            if (handPose != null) handPose.ResetMelee();
             motor.height = 1.6f * spawn.HeightScale;
             motor.center = Vector3.up * (motor.height * .5f);
             motor.radius = spawn.CollisionRadius;
@@ -51,14 +67,21 @@ namespace BiteBack.Prototype
             health = maxHealth = stats.Health; speed = stats.Speed;
             healthBar.Reset(); SpawnRevision++;
             attackDamage = stats.Damage; attackInterval = stats.AttackInterval;
-            nextAttack = 0; dead = false; waypoint = position;
+            dead = false; waypoint = position;
             nextPath = 0; recoveringUntil = 0; routeBias = agentId;
             progressAnchor = position; progressCheckAt = Time.time + .8f + agentId * .01f;
             ResetCombatFeedback();
             hitFlash.SetBaseMaterial(game.ZombieMaterial(Type));
-            if (animator != null)
-                animator.speed = Type == BiteBackZombieType.Runner ? 1.2f : Type == BiteBackZombieType.Brute ? .85f : 1;
+            animationSpeed = Type == BiteBackZombieType.Runner ? 1.2f : Type == BiteBackZombieType.Brute ? .85f : 1;
             gameObject.SetActive(true);
+            if (canAnimate)
+            {
+                animator.enabled = true;
+                animator.speed = animationSpeed;
+                animator.SetFloat("Speed", 0);
+                animator.Play("Idle", 0, 0);
+                animator.Update(0);
+            }
             motor.enabled = true;
             // Separation handles the crowd. Keep collisions with the player and city intact.
             // Reapply on every pool activation because collision ignores are runtime state.
@@ -69,7 +92,8 @@ namespace BiteBack.Prototype
         }
         void Update()
         {
-            if (dead || game == null || !game.IsPlaying) return;
+            if (game == null || !game.IsPlaying) return;
+            if (dead) { AnimateDeath(); return; }
             float dt = Mathf.Min(Time.deltaTime, .1f);
             if (dt <= 0) return;
             // Recheck the safety ceiling if the player's configured speed changes during this run.
@@ -77,14 +101,25 @@ namespace BiteBack.Prototype
             Vector3 position = transform.position;
             Vector3 player = game.Player.transform.position;
             Vector3 delta = player - position; delta.y = 0;
-            if (delta.sqrMagnitude < 1.05f * 1.05f && CanHitPlayer(position, player))
+            if (melee.IsActive)
             {
                 Face(delta, dt);
-                if (Time.time >= nextAttack)
-                {
-                    nextAttack = Time.time + attackInterval;
+                bool impact = melee.Tick(Time.timeAsDouble);
+                var pose = melee.Pose(Time.timeAsDouble);
+                if (handPose != null) handPose.SetMelee(pose);
+                visualRoot.localRotation = Quaternion.Euler(pose.Lean, 0, 0);
+                progressAnchor = position; progressCheckAt = Time.time + .8f;
+                Animate(0);
+                // A windup does not guarantee a hit: the player can leave range
+                // or move behind an obstacle before the hands reach the target.
+                if (impact && delta.sqrMagnitude < AttackRange * AttackRange && CanHitPlayer(position, player))
                     game.Player.TakeDamage(attackDamage);
-                }
+                return;
+            }
+            if (delta.sqrMagnitude < AttackRange * AttackRange && CanHitPlayer(position, player))
+            {
+                Face(delta, dt);
+                melee.TryStart(Time.timeAsDouble, attackInterval, animationSpeed);
                 progressAnchor = position; progressCheckAt = Time.time + .8f;
                 Animate(0);
                 return;
@@ -152,9 +187,26 @@ namespace BiteBack.Prototype
             }
             healthBar.Reset();
             dead = true;
+            DefeatedAt = Time.time;
+            deathElapsed = 0;
+            deathStartRotation = visualRoot.localRotation;
+            melee.Reset();
+            if (handPose != null) handPose.ResetMelee();
+            hitFlash.Restore();
             motor.enabled = false;
+            // Freeze the existing pose, then topple the already pooled visual.
+            if (animator != null) animator.enabled = false;
             game.ZombieKilled(transform.position, killPoints);
-            gameObject.SetActive(false);
+        }
+
+        void AnimateDeath()
+        {
+            deathElapsed += Time.deltaTime;
+            var pose = BiteBackDeathPose.At(deathElapsed);
+            if (pose.Finished) { gameObject.SetActive(false); return; }
+            Quaternion fallen = Quaternion.Euler(-88, 0, (agentId % 2 == 0 ? 1 : -1) * 9);
+            visualRoot.localRotation = Quaternion.Slerp(deathStartRotation, fallen, pose.Fall);
+            visualRoot.localPosition = Vector3.up * (.09f * pose.Fall - .35f * pose.Sink);
         }
         public void Damage(float amount, Vector3 point, Vector3 normal)
         {
@@ -163,8 +215,22 @@ namespace BiteBack.Prototype
             Damage(amount);
         }
         public void ResetCombatFeedback()
-        { if (hitFlash != null) hitFlash.Restore(); }
+        {
+            if (hitFlash != null) hitFlash.Restore();
+            melee.Reset();
+            if (handPose != null) handPose.ResetMelee();
+            if (!dead && visualRoot != null) visualRoot.localRotation = Quaternion.identity;
+        }
         public void Despawn()
-        { dead = true; healthBar.Reset(); motor.enabled = false; Animate(0); gameObject.SetActive(false); }
+        {
+            dead = true;
+            deathElapsed = 0;
+            healthBar.Reset();
+            motor.enabled = false;
+            ResetCombatFeedback();
+            visualRoot.localPosition = Vector3.zero;
+            visualRoot.localRotation = Quaternion.identity;
+            gameObject.SetActive(false);
+        }
     }
 }

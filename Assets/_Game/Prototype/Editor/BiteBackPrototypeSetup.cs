@@ -294,7 +294,8 @@ namespace BiteBack.Prototype.Editor
         {
             string path = Data + "/Animations/Character.controller";
             var existing = AssetDatabase.LoadAssetAtPath<AnimatorController>(path);
-            if (existing != null && !refresh) return existing;
+            if (existing != null && !refresh)
+            { EnableHandIK(existing); return existing; }
             var idleClip = CopyLoop("Assets/Models/Survivors/Animations/idle.fbx", "Idle");
             var runClip = CopyLoop("Assets/Models/Survivors/Animations/run.fbx", "Run");
             if (idleClip == null || runClip == null) return null;
@@ -323,8 +324,18 @@ namespace BiteBack.Prototype.Editor
                 var stop = run.AddTransition(idle); stop.hasExitTime = false; stop.duration = .12f;
                 stop.AddCondition(AnimatorConditionMode.Less, .1f, "Speed");
             }
+            EnableHandIK(controller);
             EditorUtility.SetDirty(controller);
             return controller;
+        }
+
+        static void EnableHandIK(AnimatorController controller)
+        {
+            var layers = controller.layers;
+            if (layers.Length == 0 || layers[0].iKPass) return;
+            layers[0].iKPass = true;
+            controller.layers = layers;
+            EditorUtility.SetDirty(controller);
         }
 
         [MenuItem("Bite Back/2 Configure Android Prototype")]

@@ -9,13 +9,15 @@ namespace BiteBack.Prototype
         BiteBackGame game;
         CharacterController motor;
         Animator animator;
+        BiteBackHumanoidPose handPose;
+        BiteBackWeaponGrip weaponGrip;
         BiteBackHitFlash hitFlash;
         Transform holder;
         GameObject gun;
         WeaponSpec weapon;
         float nextShot, reloadLeft, invulnerableUntil, boostUntil;
         float recoil;
-        static readonly Vector3 HolderPosition = new Vector3(.28f, .85f, .4f);
+        static readonly Vector3 HolderPosition = new Vector3(.10f, .79f, .22f);
         int ammo;
         public int Health { get; private set; } = 100;
         public int Ammo { get { return ammo; } }
@@ -32,6 +34,7 @@ namespace BiteBack.Prototype
             motor.center = new Vector3(0, .85f, 0);
             motor.stepOffset = .2f; motor.skinWidth = .035f;
             animator = BiteBackVisuals.Character(transform, game.settings, game.settings.playerMaterial);
+            handPose = BiteBackHumanoidPose.Attach(animator, transform);
             hitFlash = gameObject.AddComponent<BiteBackHitFlash>();
             hitFlash.Initialize(transform, game.Feedback.HitFlashMaterial);
             // Capture the body after the hit-flash cache, before adding the replaceable weapon.
@@ -50,10 +53,16 @@ namespace BiteBack.Prototype
             ResetCombatFeedback();
             if (gun != null) { gun.SetActive(false); Destroy(gun); }
             gun = BiteBackVisuals.Model(weapon.model, holder, game.settings.weaponMaterial, .32f, .85f, .85f);
+            weaponGrip = BiteBackWeaponGrip.ForModel(gun != null && weapon.model != null ? weapon.model.name : null);
             if (gun == null)
-                gun = BiteBackVisuals.Primitive("Blaster placeholder", PrimitiveType.Cube, holder,
+            {
+                gun = new GameObject("Weapon placeholder");
+                gun.transform.SetParent(holder, false);
+                BiteBackVisuals.Primitive("Blaster placeholder", PrimitiveType.Cube, gun.transform,
                     Vector3.zero, new Vector3(.18f, .18f, .65f), game.settings.weaponMaterial);
-            else gun.transform.localRotation = Quaternion.Euler(game.settings.weaponRotation);
+            }
+            gun.transform.localRotation = Quaternion.Euler(game.settings.weaponRotation) * weaponGrip.VisualRotation;
+            if (handPose != null) handPose.HoldWeapon(gun.transform, weaponGrip);
             SetAnimation(0);
         }
         public void SetAnimation(float speed)
@@ -134,7 +143,8 @@ namespace BiteBack.Prototype
             Vector3 origin = ShotOrigin;
             recoil = weapon.pellets > 1 ? .11f : weapon.shotsPerSecond >= 6 ? .045f : .07f;
             ApplyRecoil();
-            game.Feedback.WeaponFired(weapon, holder.TransformPoint(new Vector3(0, .12f, .5f)), transform.forward);
+            Vector3 muzzle = gun.transform.TransformPoint(weaponGrip.Muzzle);
+            game.Feedback.WeaponFired(weapon, muzzle, transform.forward);
             for (int i = 0; i < weapon.pellets; i++)
             {
                 Vector3 direction = Quaternion.Euler(0, Random.Range(-weapon.spread, weapon.spread), 0) * transform.forward;
@@ -147,7 +157,7 @@ namespace BiteBack.Prototype
                     if (zombie != null) zombie.Damage(weapon.damage * (BoostRemaining > 0 ? 1.5f : 1), hit.point, hit.normal);
                     else game.Feedback.SurfaceHit(hit.point, hit.normal);
                 }
-                game.Trace(origin + direction * .45f, end);
+                game.Trace(muzzle, end);
             }
         }
         public void Reload()
