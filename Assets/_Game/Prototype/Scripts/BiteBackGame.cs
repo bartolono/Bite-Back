@@ -54,6 +54,7 @@ namespace BiteBack.Prototype
         Material runnerMaterial, bruteMaterial;
         bool initialized;
         string currentRunId;
+        BiteBackExploration exploration;
 
         public bool RewardBonusClaimed
         { get { return Profile != null && Profile.lastRunId == currentRunId && Profile.lastRunBonusClaimed; } }
@@ -188,6 +189,7 @@ namespace BiteBack.Prototype
             foreach (var p in pickups) { p.active = false; p.view.SetActive(false); }
             RebuildWorld();
             Score = new RunScore(); LastReward = 0;
+            exploration = new BiteBackExploration();
             Grenades = 2;
             runDirector = new BiteBackRunDirector(runBalanceSettings == null ? null : runBalanceSettings.CreateBalance());
             zombieTypeDirector = new BiteBackZombieTypeDirector(zombieTypesSettings == null ? null : zombieTypesSettings.CreateConfig());
@@ -216,6 +218,7 @@ namespace BiteBack.Prototype
             Vector3 position = Player.transform.position;
             Score.Advance(Time.deltaTime, new Vector2(position.x, position.z).magnitude);
             World.UpdateTarget(position);
+            UpdateExploration(position);
             var previousPacing = CurrentPacing;
             var plan = runDirector.Tick(Score.Seconds, Score.MaxDistance, CountLivingZombies(), enemies.Length);
             CurrentPacing = plan.Pacing;
@@ -239,6 +242,31 @@ namespace BiteBack.Prototype
             }
         }
         void LateUpdate() { if (initialized) PositionCamera(false); }
+        void UpdateExploration(Vector3 position)
+        {
+            // Return abandoned objects to their existing pools without awarding kills.
+            foreach (var enemy in enemies)
+            {
+                if (!enemy.gameObject.activeSelf) continue;
+                Vector3 delta = enemy.transform.position - position;
+                if (BiteBackExploration.TooFar(delta.x, delta.z)) enemy.Despawn();
+            }
+            foreach (var pickup in pickups)
+            {
+                if (!pickup.active) continue;
+                Vector3 delta = pickup.position - position;
+                if (!BiteBackExploration.TooFar(delta.x, delta.z)) continue;
+                pickup.active = false;
+                pickup.view.SetActive(false);
+            }
+            if (exploration == null || !exploration.Advance(Score.MaxDistance)) return;
+            for (int i = 0; i < 2; i++)
+            {
+                Vector3 point;
+                if (World.RandomFree(position, 16, 32, sceneCamera, out point))
+                    AddPickup(point, UnityEngine.Random.Range(0, 3));
+            }
+        }
         int CountLivingZombies()
         {
             int count = 0;

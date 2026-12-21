@@ -17,14 +17,14 @@ namespace BiteBack.Prototype
     }
 
     // Shares CityGrid's distance field. All clearance checks include the zombie's radius.
-    // This grid is immutable for a round; construct a new navigator when generating a city.
+    // Refresh the obstacle cache only when the streaming window changes.
     public sealed class BiteBackNavigation
     {
         public const float Clearance = BiteBackNavRect.Clearance;
         public const float Spacing = .85f;
-        const float Limit = (CityGrid.Size / 2 - .5f) * CityGrid.CellSize - Clearance;
         readonly CityGrid grid;
-        readonly Obstacle[] obstacles;
+        Obstacle[] obstacles;
+        int revision = -1;
         static readonly int[] DX = { 1, 0, -1, 0 };
         static readonly int[] DZ = { 0, 1, 0, -1 };
 
@@ -33,6 +33,13 @@ namespace BiteBack.Prototype
         public BiteBackNavigation(CityGrid source)
         {
             grid = source ?? throw new ArgumentNullException(nameof(source));
+            Refresh();
+        }
+
+        void Refresh()
+        {
+            if (revision == grid.Revision) return;
+            revision = grid.Revision;
             var rows = new List<Obstacle>();
             foreach (var b in grid.CollisionRects)
                 rows.Add(new Obstacle { MinX = b.MinX - Clearance, MaxX = b.MaxX + Clearance,
@@ -40,15 +47,15 @@ namespace BiteBack.Prototype
             obstacles = rows.ToArray();
         }
 
-        public static float Center(int cell) { return (cell - CityGrid.Size / 2) * CityGrid.CellSize; }
-        public static int Cell(float position) { return (int)Math.Floor(position / CityGrid.CellSize + CityGrid.Size / 2 + .5f); }
+        public static float Center(int cell) { return BiteBackCityLayout.Center(cell); }
+        public static int Cell(float position) { return BiteBackCityLayout.Cell(position); }
         static bool Finite(float value) { return !float.IsNaN(value) && !float.IsInfinity(value); }
         static bool Finite(BiteBackNavPoint value) { return Finite(value.X) && Finite(value.Z); }
 
         public bool ClearPath(BiteBackNavPoint from, BiteBackNavPoint to)
         {
-            if (!Finite(from) || !Finite(to) || Math.Abs(from.X) > Limit || Math.Abs(from.Z) > Limit ||
-                Math.Abs(to.X) > Limit || Math.Abs(to.Z) > Limit) return false;
+            if (!Finite(from) || !Finite(to) || !Inside(from) || !Inside(to)) return false;
+            Refresh();
             float dx = to.X - from.X, dz = to.Z - from.Z;
             for (int i = 0; i < obstacles.Length; i++)
             {
@@ -60,6 +67,13 @@ namespace BiteBack.Prototype
                     Slab(from.Z, dz, b.MinZ, b.MaxZ, ref enter, ref leave)) return false;
             }
             return true;
+        }
+
+        bool Inside(BiteBackNavPoint p)
+        {
+            float half = CityGrid.CellSize / 2 - Clearance;
+            return p.X >= Center(grid.MinX) - half && p.X <= Center(grid.MaxX) + half &&
+                p.Z >= Center(grid.MinZ) - half && p.Z <= Center(grid.MaxZ) + half;
         }
 
         static bool Slab(float origin, float delta, float min, float max, ref float enter, ref float leave)
@@ -141,7 +155,7 @@ namespace BiteBack.Prototype
                 return true;
             }
             grid.RebuildDistances(gx, gz);
-            if (grid.Distance[CityGrid.Index(x, z)] < 0) return false;
+            if (grid.Distance[grid.Index(x, z)] < 0) return false;
             var center = new BiteBackNavPoint(Center(x), Center(z));
             if (recenter && (center - from).LengthSquared > .04f && ClearPath(from, center))
             { waypoint = center; return true; }
@@ -172,13 +186,13 @@ namespace BiteBack.Prototype
         bool NextVisibleCell(int x, int z, BiteBackNavPoint from, int bias, out int nx, out int nz)
         {
             nx = x; nz = z;
-            int current = grid.Distance[CityGrid.Index(x, z)], best = current;
+            int current = grid.Distance[grid.Index(x, z)], best = current;
             if (current <= 0) return false;
             for (int i = 0; i < 4; i++)
             {
                 int k = (i + (bias & 3)) & 3, cx = x + DX[k], cz = z + DZ[k];
                 if (!grid.IsOpen(cx, cz)) continue;
-                int distance = grid.Distance[CityGrid.Index(cx, cz)];
+                int distance = grid.Distance[grid.Index(cx, cz)];
                 if (distance < 0 || distance >= best || !ClearPath(from, new BiteBackNavPoint(Center(cx), Center(cz)))) continue;
                 best = distance; nx = cx; nz = cz;
             }
