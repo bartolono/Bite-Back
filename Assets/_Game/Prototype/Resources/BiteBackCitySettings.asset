@@ -15,3 +15,7 @@ MonoBehaviour:
   plotsPerFrame: 1
   treeModel: {fileID: 919132149155446097, guid: 73a59178db1403441b9934683b788055, type: 3}
   treeMaterial: {fileID: 2100000, guid: b4470ac32f712384091b7b863e43f669, type: 2}
+  woodenFenceModel: {fileID: 919132149155446097, guid: 9457dcae06958414ebe530e68cac7fd3, type: 3}
+  woodenFenceMaterial: {fileID: 2100000, guid: b4470ac32f712384091b7b863e43f669, type: 2}
+  metalFenceModel: {fileID: 919132149155446097, guid: c27eae2a5181a7641b5b74940d7adbdf, type: 3}
+  metalFenceMaterial: {fileID: 2100000, guid: 1dfb6d2bd80cb4d48932ae7716ffbcd7, type: 2}

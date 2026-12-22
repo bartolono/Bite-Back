@@ -191,7 +191,7 @@ namespace BiteBack.Prototype
             for (int i = 0; i < 4; i++)
             {
                 int k = (i + (bias & 3)) & 3, cx = x + DX[k], cz = z + DZ[k];
-                if (!grid.IsOpen(cx, cz)) continue;
+                if (!grid.CanTraverse(x, z, cx, cz)) continue;
                 int distance = grid.Distance[grid.Index(cx, cz)];
                 if (distance < 0 || distance >= best || !ClearPath(from, new BiteBackNavPoint(Center(cx), Center(cz)))) continue;
                 best = distance; nx = cx; nz = cz;

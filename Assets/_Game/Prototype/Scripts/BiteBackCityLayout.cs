@@ -26,12 +26,12 @@ namespace BiteBack.Prototype
     {
         // Global navigation cells. The renderer and navigator use the same footprint.
         public int X, Z, Width, Depth, Variant, QuarterTurns;
-        public float WidthMeters, DepthMeters;
+        public float WidthMeters, DepthMeters, OffsetX, OffsetZ;
         public CityObstacleKind Kind;
         public BiteBackNavRect Footprint
         {
-            get { return new BiteBackNavRect((X + (Width - 1) * .5f) * BiteBackCityLayout.CellSize,
-                (Z + (Depth - 1) * .5f) * BiteBackCityLayout.CellSize,
+            get { return new BiteBackNavRect((X + (Width - 1) * .5f) * BiteBackCityLayout.CellSize + OffsetX,
+                (Z + (Depth - 1) * .5f) * BiteBackCityLayout.CellSize + OffsetZ,
                 WidthMeters > 0 ? WidthMeters : Width * BiteBackCityLayout.CellSize,
                 DepthMeters > 0 ? DepthMeters : Depth * BiteBackCityLayout.CellSize); }
         }
@@ -40,14 +40,41 @@ namespace BiteBack.Prototype
     public sealed class CityPlot
     {
         public int X, Z;
+        public int Width = BiteBackCityLayout.PlotCells, Depth = BiteBackCityLayout.PlotCells;
+        public bool Enclosed;
         public CityPlotKind Kind;
         public readonly List<CityObstacle> Obstacles = new List<CityObstacle>();
+        public readonly List<CityYardEntrance> Entrances = new List<CityYardEntrance>();
+        public BiteBackNavRect Footprint
+        { get { return new BiteBackNavRect((X + (Width - 1) * .5f) * BiteBackCityLayout.CellSize,
+            (Z + (Depth - 1) * .5f) * BiteBackCityLayout.CellSize,
+            Width * BiteBackCityLayout.CellSize, Depth * BiteBackCityLayout.CellSize); } }
     }
 
     public sealed class CityChunk
     {
         public CityChunkKey Key;
+        public bool Residential;
         public readonly List<CityPlot> Plots = new List<CityPlot>(4);
+        public readonly List<CityFence> Fences = new List<CityFence>(3);
+    }
+
+    public struct CityYardEntrance
+    {
+        public const float Width = 3.6f;
+        public float X, Z;
+        // Normal points from the yard towards the street.
+        public int NormalX, NormalZ;
+        public bool AlongX { get { return NormalZ != 0; } }
+    }
+
+    public struct CityFence
+    {
+        public const float Thickness = .4f, Height = 1.45f, BayLength = 2.5f;
+        public float X, Z, Length;
+        public bool AlongX, Gate, Metal;
+        public BiteBackNavRect Footprint
+        { get { return new BiteBackNavRect(X, Z, AlongX ? Length : Thickness, AlongX ? Thickness : Length); } }
     }
 
     // Stateless generation: unloading a district cannot change it on the next visit.
@@ -71,7 +98,7 @@ namespace BiteBack.Prototype
         public static int Cell(float position) { return (int)Math.Floor(position / CellSize + .5f); }
         public static float Center(int cell) { return cell * CellSize; }
 
-        uint Hash(int x, int z, uint salt)
+        internal uint Hash(int x, int z, uint salt)
         {
             unchecked
             {
@@ -86,14 +113,13 @@ namespace BiteBack.Prototype
             int x = Mod(tileX, RoadTiles), z = Mod(tileZ, RoadTiles);
             // Continuous backbone on shared boundaries, even across negative coordinates.
             if (x == 0 || z == 0) return true;
-            uint h = Hash(FloorDiv(tileX, RoadTiles), FloorDiv(tileZ, RoadTiles), 41);
-            bool vertical = (h & 1) == 0;
-            if (h % 5 == 0) return x == 6 || z == 6;
-            if (vertical ? x == 6 : z == 6) return true;
-            if (vertical ? z != 6 : x != 6) return false;
-            int along = vertical ? x : z, length = 3 + (int)((h >> 6) & 1);
-            return (h & 32) == 0 ? along <= length : along >= RoadTiles - length;
+            var key = new CityChunkKey(FloorDiv(tileX, RoadTiles), FloorDiv(tileZ, RoadTiles));
+            return IsResidential(key) ? BiteBackResidentialLayout.IsRoad(x, z, NeighborhoodRotation(key), NeighborhoodVariant(key)) : x == 6 || z == 6;
         }
+
+        public bool IsResidential(CityChunkKey key) { return Hash(key.X, key.Z, 157) % 3 != 0; }
+        public int NeighborhoodRotation(CityChunkKey key) { return (int)((Hash(key.X, key.Z, 163) >> 21) & 3); }
+        public int NeighborhoodVariant(CityChunkKey key) { return (int)((Hash(key.X, key.Z, 167) >> 9) & 3); }
 
         public int RoadMask(int tileX, int tileZ)
         {
@@ -106,6 +132,7 @@ namespace BiteBack.Prototype
 
         public CityChunk Generate(CityChunkKey key)
         {
+            if (IsResidential(key)) return BiteBackResidentialLayout.Generate(this, key, buildingSizes);
             var chunk = new CityChunk { Key = key };
             for (int qz = 0; qz < 2; qz++)
                 for (int qx = 0; qx < 2; qx++)
@@ -150,5 +177,6 @@ namespace BiteBack.Prototype
                 }
             return chunk;
         }
+
     }
 }

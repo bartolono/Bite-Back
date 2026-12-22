@@ -12,6 +12,7 @@ namespace BiteBack.Prototype
         public readonly bool[] Walkable = new bool[Size * Size];
         public readonly int[] Distance = new int[Size * Size];
         readonly int[] queue = new int[Size * Size];
+        readonly byte[] blockedEdges = new byte[Size * Size];
         static readonly int[] DX = { 1, -1, 0, 0 }, DZ = { 0, 0, 1, -1 };
         readonly Dictionary<CityChunkKey, CityChunk> chunks = new Dictionary<CityChunkKey, CityChunk>();
         public readonly List<BiteBackNavRect> CollisionRects = new List<BiteBackNavRect>();
@@ -50,18 +51,18 @@ namespace BiteBack.Prototype
                     var key = new CityChunkKey(center.X + dx, center.Z + dz);
                     if (!chunks.ContainsKey(key)) chunks.Add(key, Layout.Generate(key));
                 }
-            for (int i = 0; i < Walkable.Length; i++) { Walkable[i] = true; Distance[i] = -1; }
+            for (int i = 0; i < Walkable.Length; i++) { Walkable[i] = true; Distance[i] = -1; blockedEdges[i] = 0; }
             CollisionRects.Clear();
             foreach (var chunk in chunks.Values)
+            {
                 foreach (var plot in chunk.Plots)
-                    foreach (var b in plot.Obstacles)
-                    {
-                        var rect = b.Footprint;
-                        CollisionRects.Add(rect);
-                        for (int zz = b.Z; zz < b.Z + b.Depth; zz++)
-                            for (int xx = b.X; xx < b.X + b.Width; xx++)
-                                if (rect.ContainsCenter(xx * CellSize, zz * CellSize)) Walkable[Index(xx, zz)] = false;
-                    }
+                {
+                    // Closed yards must not contain unreachable spawns or shortcuts.
+                    if (plot.Enclosed) AddObstacle(plot.Footprint);
+                    else foreach (var b in plot.Obstacles) AddObstacle(b.Footprint);
+                }
+                foreach (var fence in chunk.Fences) AddObstacle(fence.Footprint);
+            }
             goalX = goalZ = int.MinValue;
             Revision++;
             return true;
@@ -72,6 +73,38 @@ namespace BiteBack.Prototype
         { return x >= MinX && z >= MinZ && x <= MaxX && z <= MaxZ && Walkable[Index(x, z)]; }
         public CityChunk GetChunk(CityChunkKey key)
         { CityChunk value; return chunks.TryGetValue(key, out value) ? value : null; }
+
+        void AddObstacle(BiteBackNavRect rect)
+        {
+            CollisionRects.Add(rect);
+            float minX = rect.MinX - BiteBackNavRect.Clearance, maxX = rect.MaxX + BiteBackNavRect.Clearance;
+            float minZ = rect.MinZ - BiteBackNavRect.Clearance, maxZ = rect.MaxZ + BiteBackNavRect.Clearance;
+            int left = Math.Max(MinX, (int)Math.Floor(minX / CellSize) - 1);
+            int right = Math.Min(MaxX, (int)Math.Ceiling(maxX / CellSize) + 1);
+            int bottom = Math.Max(MinZ, (int)Math.Floor(minZ / CellSize) - 1);
+            int top = Math.Min(MaxZ, (int)Math.Ceiling(maxZ / CellSize) + 1);
+            for (int z = bottom; z <= top; z++)
+                for (int x = left; x <= right; x++)
+                {
+                    float px = x * CellSize, pz = z * CellSize;
+                    if (rect.ContainsCenter(px, pz)) Walkable[Index(x, z)] = false;
+                    // Thin fences can fall between two free cell centres. Block their
+                    // connecting edge as well, once per window change (not per BFS).
+                    if (x < MaxX && pz >= minZ && pz <= maxZ && px <= maxX && px + CellSize >= minX)
+                    { blockedEdges[Index(x, z)] |= 1; blockedEdges[Index(x + 1, z)] |= 2; }
+                    if (z < MaxZ && px >= minX && px <= maxX && pz <= maxZ && pz + CellSize >= minZ)
+                    { blockedEdges[Index(x, z)] |= 4; blockedEdges[Index(x, z + 1)] |= 8; }
+                }
+        }
+
+        public bool CanTraverse(int x, int z, int nx, int nz)
+        {
+            if (!IsOpen(x, z) || !IsOpen(nx, nz)) return false;
+            int dx = nx - x, dz = nz - z;
+            int bit = dz == 0 ? (dx == 1 ? 1 : dx == -1 ? 2 : 0) :
+                dx == 0 ? (dz == 1 ? 4 : dz == -1 ? 8 : 0) : 0;
+            return bit != 0 && (blockedEdges[Index(x, z)] & bit) == 0;
+        }
 
         public void RebuildDistances(int x, int z)
         {
@@ -88,7 +121,7 @@ namespace BiteBack.Prototype
                 for (int k = 0; k < 4; k++)
                 {
                     int nx = cx + DX[k], nz = cz + DZ[k];
-                    if (!IsOpen(nx, nz)) continue;
+                    if (!CanTraverse(cx, cz, nx, nz)) continue;
                     int ni = Index(nx, nz);
                     if (Distance[ni] >= 0) continue;
                     Distance[ni] = Distance[cell] + 1;

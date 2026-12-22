@@ -11,5 +11,10 @@ namespace BiteBack.Prototype
         [Header("Vegetation")]
         public GameObject treeModel;
         public Material treeMaterial;
+        [Header("Dead-end fences")]
+        public GameObject woodenFenceModel;
+        public Material woodenFenceMaterial;
+        public GameObject metalFenceModel;
+        public Material metalFenceMaterial;
     }
 }

@@ -3,6 +3,7 @@ Shader "Bite Back/Player Occluded"
     Properties
     {
         _Tint("Hidden player color", Color) = (0.12,1,0.78,0.8)
+        _RimColor("Silhouette edge color", Color) = (0.7,1,0.95,1)
     }
     SubShader
     {
@@ -25,6 +26,7 @@ Shader "Bite Back/Player Occluded"
 
             CBUFFER_START(UnityPerMaterial)
                 half4 _Tint;
+                half4 _RimColor;
             CBUFFER_END
 
             struct Attributes
@@ -57,7 +59,7 @@ Shader "Bite Back/Player Occluded"
                     UNITY_MATRIX_V[2].xyz, unity_OrthoParams.w));
                 half rim = 1.0h - saturate(abs(dot(normalize(input.normalWS), view)));
                 rim *= rim;
-                return half4(lerp(_Tint.rgb, half3(0.7h, 1.0h, 0.95h), rim), lerp(_Tint.a, 1.0h, rim));
+                return half4(lerp(_Tint.rgb, _RimColor.rgb, rim), lerp(_Tint.a, _RimColor.a, rim));
             }
             ENDHLSL
         }

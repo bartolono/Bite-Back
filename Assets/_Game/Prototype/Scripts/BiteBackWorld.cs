@@ -18,6 +18,8 @@ namespace BiteBack.Prototype
         float[] buildingHeights;
         CityBuildingSize[] buildingSizes;
         GameObject treeTemplate;
+        GameObject[] fenceTemplates;
+        readonly List<Material> fenceMaterials = new List<Material>();
         Material[] surfaceMaterials;
 
         sealed class ChunkView
@@ -25,8 +27,8 @@ namespace BiteBack.Prototype
             public GameObject Root;
             public Mesh Surface;
             public CityChunk Data;
-            public int PlotsBuilt;
-            public bool Ready { get { return PlotsBuilt == Data.Plots.Count; } }
+            public int PlotsBuilt, FencesBuilt;
+            public bool Ready { get { return PlotsBuilt == Data.Plots.Count && FencesBuilt == Data.Fences.Count; } }
         }
 
         public void Generate(int seed, BiteBackSettings source)
@@ -94,6 +96,35 @@ namespace BiteBack.Prototype
             if (citySettings != null)
                 treeTemplate = BiteBackVisuals.Model(citySettings.treeModel, templates.transform,
                     citySettings.treeMaterial, 3.8f, 2.3f, 2.3f, true);
+            fenceTemplates = new GameObject[2];
+            for (int i = 0; i < fenceTemplates.Length; i++)
+            {
+                var holder = new GameObject(i == 0 ? "Wooden fence template" : "Metal gate template");
+                holder.transform.SetParent(templates.transform, false);
+                var source = citySettings == null ? null : i == 0 ? citySettings.woodenFenceModel : citySettings.metalFenceModel;
+                var material = citySettings == null ? null : i == 0 ? citySettings.woodenFenceMaterial : citySettings.metalFenceMaterial;
+                if (material != null)
+                {
+                    material = new Material(material) { enableInstancing = true };
+                    fenceMaterials.Add(material);
+                }
+                // Kenney suburban fences run along X; road construction fences run along Z.
+                var model = BiteBackVisuals.Model(source, holder.transform, material, CityFence.Height,
+                    i == 0 ? CityFence.BayLength : CityFence.Thickness,
+                    i == 0 ? CityFence.Thickness : CityFence.BayLength, true);
+                if (model != null && i == 1) model.transform.localRotation = Quaternion.Euler(0, 90, 0);
+                if (model == null)
+                {
+                    for (int end = -1; end <= 1; end += 2)
+                        BiteBackVisuals.Primitive("Fence post", PrimitiveType.Cube, holder.transform,
+                            new Vector3(end * (CityFence.BayLength - .18f) / 2, CityFence.Height / 2, 0),
+                            new Vector3(.18f, CityFence.Height, CityFence.Thickness), surfaceMaterials[7]);
+                    for (int rail = 0; rail < 3; rail++)
+                        BiteBackVisuals.Primitive("Fence rail", PrimitiveType.Cube, holder.transform,
+                            new Vector3(0, .35f + rail * .45f, 0), new Vector3(CityFence.BayLength, .18f, .22f), surfaceMaterials[7]);
+                }
+                fenceTemplates[i] = holder;
+            }
         }
 
         void SyncChunks()
@@ -133,7 +164,10 @@ namespace BiteBack.Prototype
                     view = CreateShell(Grid.GetChunk(key));
                     chunks.Add(key, view);
                 }
-                if (!view.Ready) { AddPlot(view, view.Data.Plots[view.PlotsBuilt++]); budget--; }
+                if (view.PlotsBuilt < view.Data.Plots.Count)
+                { AddPlot(view, view.Data.Plots[view.PlotsBuilt++]); budget--; }
+                else if (view.FencesBuilt < view.Data.Fences.Count)
+                { AddFence(view, view.Data.Fences[view.FencesBuilt++]); budget--; }
                 if (view.Ready) pending.Dequeue();
             }
         }
@@ -154,20 +188,31 @@ namespace BiteBack.Prototype
                 {
                     int mask = Grid.Layout.RoadMask(data.Key.X * BiteBackCityLayout.RoadTiles + x,
                         data.Key.Z * BiteBackCityLayout.RoadTiles + z);
-                    if (mask != 0) mesh.Road(x * 5 + 1.25f, z * 5 + 1.25f, mask);
+                    if (mask != 0) mesh.Road(x * 5 + 1.25f, z * 5 + 1.25f, mask, data.Residential && x != 0 && z != 0);
                 }
             foreach (var plot in data.Plots)
             {
-                float x = LocalX(data, plot.X) + (BiteBackCityLayout.PlotCells - 1) * CityGrid.CellSize / 2;
-                float z = LocalZ(data, plot.Z) + (BiteBackCityLayout.PlotCells - 1) * CityGrid.CellSize / 2;
-                float width = BiteBackCityLayout.PlotCells * CityGrid.CellSize - .3f;
+                float x = LocalX(data, plot.X) + (plot.Width - 1) * CityGrid.CellSize / 2;
+                float z = LocalZ(data, plot.Z) + (plot.Depth - 1) * CityGrid.CellSize / 2;
+                float width = plot.Width * CityGrid.CellSize - .3f, depth = plot.Depth * CityGrid.CellSize - .3f;
                 if (plot.Kind != CityPlotKind.Courtyard)
-                    mesh.Rect(x, z, width, width, .014f, plot.Kind == CityPlotKind.Park ? 3 : 4);
-                mesh.Rect(x, z, width, 2.4f, .020f, 5);
-                if (plot.Kind != CityPlotKind.GardenHouse) mesh.Rect(x, z, 2.4f, width, .020f, 5);
+                    mesh.Rect(x, z, width, depth, .014f, plot.Kind == CityPlotKind.Park ? 3 : 4);
+                if (!data.Residential)
+                {
+                    mesh.Rect(x, z, width, 2.4f, .020f, 5);
+                    if (plot.Kind != CityPlotKind.GardenHouse) mesh.Rect(x, z, 2.4f, depth, .020f, 5);
+                }
+                foreach (var entrance in plot.Entrances)
+                {
+                    float ex = entrance.X - data.Key.X * BiteBackCityLayout.ChunkSize - entrance.NormalX;
+                    float ez = entrance.Z - data.Key.Z * BiteBackCityLayout.ChunkSize - entrance.NormalZ;
+                    mesh.Rect(ex, ez, entrance.AlongX ? 2.4f : 4, entrance.AlongX ? 4 : 2.4f, .026f, 5);
+                }
                 foreach (var b in plot.Obstacles)
                 {
-                    float bx = LocalX(data, b.X), bz = LocalZ(data, b.Z);
+                    var footprint = b.Footprint;
+                    float bx = (footprint.MinX + footprint.MaxX) / 2 - data.Key.X * BiteBackCityLayout.ChunkSize;
+                    float bz = (footprint.MinZ + footprint.MaxZ) / 2 - data.Key.Z * BiteBackCityLayout.ChunkSize;
                     if (b.Kind == CityObstacleKind.Hedge) mesh.Box(bx, bz, 2.5f, 2.5f, 0, .9f, 6);
                     if (b.Kind == CityObstacleKind.Tree && treeTemplate == null)
                     {
@@ -186,6 +231,32 @@ namespace BiteBack.Prototype
             return new ChunkView { Root = root, Data = data, Surface = surface };
         }
 
+        void AddFence(ChunkView view, CityFence fence)
+        {
+            var root = new GameObject(fence.Gate ? "Closed street gate" : "Property fence");
+            root.transform.SetParent(view.Root.transform, false);
+            root.transform.localPosition = new Vector3(fence.X - view.Data.Key.X * BiteBackCityLayout.ChunkSize,
+                0, fence.Z - view.Data.Key.Z * BiteBackCityLayout.ChunkSize);
+            // One continuous collider per wall, so seams between panels cannot be walked through.
+            var box = root.AddComponent<BoxCollider>();
+            box.center = Vector3.up * CityFence.Height / 2;
+            box.size = new Vector3(fence.AlongX ? fence.Length : CityFence.Thickness, CityFence.Height,
+                fence.AlongX ? CityFence.Thickness : fence.Length);
+            int count = fence.Gate ? 2 : Mathf.CeilToInt(fence.Length / CityFence.BayLength);
+            float bay = fence.Length / count;
+            for (int i = 0; i < count; i++)
+            {
+                var panel = Instantiate(fenceTemplates[fence.Metal ? 1 : 0], root.transform, false);
+                float offset = -fence.Length / 2 + (i + .5f) * bay;
+                panel.transform.localPosition = new Vector3(fence.AlongX ? offset : 0, 0, fence.AlongX ? 0 : offset);
+                panel.transform.localRotation = Quaternion.Euler(0, fence.AlongX ? 0 : 90, 0);
+                panel.transform.localScale = new Vector3(bay / CityFence.BayLength, 1, 1);
+            }
+            if (fence.Gate)
+                BiteBackVisuals.Primitive("Gate latch", PrimitiveType.Cube, root.transform,
+                    Vector3.up * .8f, new Vector3(fence.AlongX ? .35f : .45f, .25f, fence.AlongX ? .45f : .35f), surfaceMaterials[2]);
+        }
+
         static float LocalX(CityChunk chunk, int x) { return (x - chunk.Key.X * BiteBackCityLayout.ChunkCells) * CityGrid.CellSize; }
         static float LocalZ(CityChunk chunk, int z) { return (z - chunk.Key.Z * BiteBackCityLayout.ChunkCells) * CityGrid.CellSize; }
 
@@ -201,8 +272,8 @@ namespace BiteBack.Prototype
                 float depth = footprint.MaxZ - footprint.MinZ;
                 var obstacle = new GameObject(b.Kind.ToString());
                 obstacle.transform.SetParent(view.Root.transform, false);
-                obstacle.transform.localPosition = new Vector3(LocalX(view.Data, b.X) + (b.Width - 1) * CityGrid.CellSize / 2,
-                    0, LocalZ(view.Data, b.Z) + (b.Depth - 1) * CityGrid.CellSize / 2);
+                obstacle.transform.localPosition = new Vector3((footprint.MinX + footprint.MaxX) / 2 - view.Data.Key.X * BiteBackCityLayout.ChunkSize,
+                    0, (footprint.MinZ + footprint.MaxZ) / 2 - view.Data.Key.Z * BiteBackCityLayout.ChunkSize);
                 var collider = obstacle.AddComponent<BoxCollider>();
                 collider.center = Vector3.up * height / 2;
                 collider.size = new Vector3(width, height, depth);
@@ -262,6 +333,7 @@ namespace BiteBack.Prototype
         }
         void OnDestroy()
         {
+            foreach (var material in fenceMaterials) if (material != null) Destroy(material);
             foreach (var view in chunks.Values) if (view.Surface != null) Destroy(view.Surface);
             if (surfaceMaterials != null)
                 foreach (var material in surfaceMaterials) if (material != null) Destroy(material);

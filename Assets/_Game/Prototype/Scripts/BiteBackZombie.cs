@@ -45,6 +45,8 @@ namespace BiteBack.Prototype
             handPose = BiteBackHumanoidPose.Attach(animator, visualRoot);
             hitFlash = gameObject.AddComponent<BiteBackHitFlash>();
             hitFlash.Initialize(visualRoot, game.Feedback.HitFlashMaterial);
+            // Cache damage-flash renderers first so they never recolor the red silhouette.
+            gameObject.AddComponent<BiteBackZombieVisibility>().Initialize(game, this, visualRoot);
             gameObject.SetActive(false);
         }
         public void Spawn(Vector3 position, BiteBackZombieSpawn spawn)

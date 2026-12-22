@@ -38,9 +38,10 @@ namespace BiteBack.Prototype
             Quad(new Vector3(l, bottom, f), new Vector3(l, top, f), new Vector3(l, top, b), new Vector3(l, bottom, b), material);
             Quad(new Vector3(r, bottom, b), new Vector3(r, top, b), new Vector3(r, top, f), new Vector3(r, bottom, f), material);
         }
-        public void Road(float x, float z, int mask)
+        public void Road(float x, float z, int mask, bool residential = false)
         {
-            const float edge = 2.5f, lane = 1.85f;
+            const float edge = 2.5f;
+            float lane = residential ? 1.6f : 1.85f;
             Rect(x, z, 5, 5, .012f, 1);
             Rect(x, z, lane * 2, lane * 2, .024f, 0);
             int[] flags = { BiteBackCityLayout.West, BiteBackCityLayout.East, BiteBackCityLayout.South, BiteBackCityLayout.North };
@@ -52,9 +53,15 @@ namespace BiteBack.Prototype
                 float offset = sign * (edge + lane) / 2;
                 Rect(x + (horizontal ? offset : 0), z + (horizontal ? 0 : offset),
                     horizontal ? edge - lane : lane * 2, horizontal ? lane * 2 : edge - lane, .024f, 0);
-                Rect(x + (horizontal ? sign * 1.5f : 0), z + (horizontal ? 0 : sign * 1.5f),
-                    horizontal ? .8f : .07f, horizontal ? .07f : .8f, .032f, 2);
             }
+            // Two equally spaced dashes per five-metre tile, including chunk seams.
+            // Small residential streets, bends and intersections have no centre line.
+            bool eastWest = mask == (BiteBackCityLayout.West | BiteBackCityLayout.East);
+            bool northSouth = mask == (BiteBackCityLayout.South | BiteBackCityLayout.North);
+            if (residential || (!eastWest && !northSouth)) return;
+            for (int sign = -1; sign <= 1; sign += 2)
+                Rect(x + (eastWest ? sign * 1.25f : 0), z + (northSouth ? sign * 1.25f : 0),
+                    eastWest ? 1.2f : .07f, eastWest ? .07f : 1.2f, .032f, 2);
         }
         public Mesh Create()
         {
