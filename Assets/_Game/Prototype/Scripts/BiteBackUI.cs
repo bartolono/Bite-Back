@@ -193,7 +193,7 @@ namespace BiteBack.Prototype
             TextAt(card, "MODELE I GRAFIKA • KENNEY", 55, 508, 1070, 38, 24, Accent, FontStyle.Bold);
             TextAt(card, "Animated Characters Survivors • Blaster Kit\n" +
                 "City Kit: Suburban, Commercial, Industrial, Roads\n" +
-                "Mobile Controls • Fantasy UI Borders", 55, 558, 700, 85, 21, Color.white);
+                "Car Kit • Mobile Controls • Fantasy UI Borders", 55, 558, 700, 85, 21, Color.white);
             ButtonAt("POWRÓT", card, 55, 680, 270, 60, ShowMenu, Surface, BiteBackUISound.Back);
             ButtonAt("ASSETY KENNEY", card, 805, 570, 320, 60,
                 () => Application.OpenURL(CreditsKenneyUrl), Accent);

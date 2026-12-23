@@ -27,9 +27,9 @@ namespace BiteBack.Prototype
         public IEnumerable<CityChunk> Chunks { get { return chunks.Values; } }
         int goalX = int.MinValue, goalZ = int.MinValue;
 
-        public CityGrid(int seed, CityBuildingSize[] sizes = null)
+        public CityGrid(int seed, CityBuildingSize[] sizes = null, CityVehicleSize[] cars = null)
         {
-            Layout = new BiteBackCityLayout(seed, sizes);
+            Layout = new BiteBackCityLayout(seed, sizes, cars);
             CenterAt(0, 0);
             RebuildDistances(0, 0);
         }
@@ -62,6 +62,7 @@ namespace BiteBack.Prototype
                     else foreach (var b in plot.Obstacles) AddObstacle(b.Footprint);
                 }
                 foreach (var fence in chunk.Fences) AddObstacle(fence.Footprint);
+                foreach (var car in chunk.Vehicles) AddObstacle(car.Footprint);
             }
             goalX = goalZ = int.MinValue;
             Revision++;
@@ -77,8 +78,10 @@ namespace BiteBack.Prototype
         void AddObstacle(BiteBackNavRect rect)
         {
             CollisionRects.Add(rect);
-            float minX = rect.MinX - BiteBackNavRect.Clearance, maxX = rect.MaxX + BiteBackNavRect.Clearance;
-            float minZ = rect.MinZ - BiteBackNavRect.Clearance, maxZ = rect.MaxZ + BiteBackNavRect.Clearance;
+            // Rotated radius margins can project up to sqrt(2) times farther.
+            float padding = rect.Yaw == 0 ? BiteBackNavRect.Clearance : BiteBackNavRect.Clearance * 1.415f;
+            float minX = rect.MinX - padding, maxX = rect.MaxX + padding;
+            float minZ = rect.MinZ - padding, maxZ = rect.MaxZ + padding;
             int left = Math.Max(MinX, (int)Math.Floor(minX / CellSize) - 1);
             int right = Math.Min(MaxX, (int)Math.Ceiling(maxX / CellSize) + 1);
             int bottom = Math.Max(MinZ, (int)Math.Floor(minZ / CellSize) - 1);
@@ -90,9 +93,9 @@ namespace BiteBack.Prototype
                     if (rect.ContainsCenter(px, pz)) Walkable[Index(x, z)] = false;
                     // Thin fences can fall between two free cell centres. Block their
                     // connecting edge as well, once per window change (not per BFS).
-                    if (x < MaxX && pz >= minZ && pz <= maxZ && px <= maxX && px + CellSize >= minX)
+                    if (x < MaxX && (rect.Yaw == 0 ? pz >= minZ && pz <= maxZ && px <= maxX && px + CellSize >= minX : rect.Intersects(px, pz, px + CellSize, pz)))
                     { blockedEdges[Index(x, z)] |= 1; blockedEdges[Index(x + 1, z)] |= 2; }
-                    if (z < MaxZ && px >= minX && px <= maxX && pz <= maxZ && pz + CellSize >= minZ)
+                    if (z < MaxZ && (rect.Yaw == 0 ? px >= minX && px <= maxX && pz <= maxZ && pz + CellSize >= minZ : rect.Intersects(px, pz, px, pz + CellSize)))
                     { blockedEdges[Index(x, z)] |= 4; blockedEdges[Index(x, z + 1)] |= 8; }
                 }
         }

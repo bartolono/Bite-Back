@@ -23,12 +23,10 @@ namespace BiteBack.Prototype
         public const float Clearance = BiteBackNavRect.Clearance;
         public const float Spacing = .85f;
         readonly CityGrid grid;
-        Obstacle[] obstacles;
+        BiteBackNavRect[] obstacles;
         int revision = -1;
         static readonly int[] DX = { 1, 0, -1, 0 };
         static readonly int[] DZ = { 0, 1, 0, -1 };
-
-        struct Obstacle { public float MinX, MaxX, MinZ, MaxZ; }
 
         public BiteBackNavigation(CityGrid source)
         {
@@ -40,11 +38,7 @@ namespace BiteBack.Prototype
         {
             if (revision == grid.Revision) return;
             revision = grid.Revision;
-            var rows = new List<Obstacle>();
-            foreach (var b in grid.CollisionRects)
-                rows.Add(new Obstacle { MinX = b.MinX - Clearance, MaxX = b.MaxX + Clearance,
-                    MinZ = b.MinZ - Clearance, MaxZ = b.MaxZ + Clearance });
-            obstacles = rows.ToArray();
+            obstacles = grid.CollisionRects.ToArray();
         }
 
         public static float Center(int cell) { return BiteBackCityLayout.Center(cell); }
@@ -56,16 +50,8 @@ namespace BiteBack.Prototype
         {
             if (!Finite(from) || !Finite(to) || !Inside(from) || !Inside(to)) return false;
             Refresh();
-            float dx = to.X - from.X, dz = to.Z - from.Z;
             for (int i = 0; i < obstacles.Length; i++)
-            {
-                var b = obstacles[i];
-                if (Math.Max(from.X, to.X) < b.MinX || Math.Min(from.X, to.X) > b.MaxX ||
-                    Math.Max(from.Z, to.Z) < b.MinZ || Math.Min(from.Z, to.Z) > b.MaxZ) continue;
-                float enter = 0, leave = 1;
-                if (Slab(from.X, dx, b.MinX, b.MaxX, ref enter, ref leave) &&
-                    Slab(from.Z, dz, b.MinZ, b.MaxZ, ref enter, ref leave)) return false;
-            }
+                if (obstacles[i].Intersects(from.X, from.Z, to.X, to.Z)) return false;
             return true;
         }
 
@@ -74,15 +60,6 @@ namespace BiteBack.Prototype
             float half = CityGrid.CellSize / 2 - Clearance;
             return p.X >= Center(grid.MinX) - half && p.X <= Center(grid.MaxX) + half &&
                 p.Z >= Center(grid.MinZ) - half && p.Z <= Center(grid.MaxZ) + half;
-        }
-
-        static bool Slab(float origin, float delta, float min, float max, ref float enter, ref float leave)
-        {
-            if (Math.Abs(delta) < .000001f) return origin >= min && origin <= max;
-            float a = (min - origin) / delta, b = (max - origin) / delta;
-            if (a > b) { float swap = a; a = b; b = swap; }
-            enter = Math.Max(enter, a); leave = Math.Min(leave, b);
-            return enter <= leave;
         }
 
         public void UpdateTarget(BiteBackNavPoint target)
@@ -113,11 +90,7 @@ namespace BiteBack.Prototype
         bool ClearSightLine(BiteBackNavPoint from, BiteBackNavPoint target)
         {
             foreach (var b in grid.CollisionRects)
-            {
-                float enter = 0, leave = 1;
-                if (Slab(from.X, target.X - from.X, b.MinX, b.MaxX, ref enter, ref leave) &&
-                    Slab(from.Z, target.Z - from.Z, b.MinZ, b.MaxZ, ref enter, ref leave)) return false;
-            }
+                if (b.Intersects(from.X, from.Z, target.X, target.Z, 0)) return false;
             return true;
         }
 

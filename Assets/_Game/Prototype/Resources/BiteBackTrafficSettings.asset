@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f15e7e968c9e45e2896a310c7d46308b, type: 3}
+  m_Name: BiteBackTrafficSettings
+  m_EditorClassIdentifier: Assembly-CSharp::BiteBack.Prototype.BiteBackTrafficSettings
+  enabledInGame: 1
+  material: {fileID: 2100000, guid: db6e04e30133ef841bab8c17277b27c0, type: 2}
+  vehicles:
+  - model: {fileID: 919132149155446097, guid: 1899e789ef2d07d43af4a47b83bbb121, type: 3}
+    height: 1.5
+  - model: {fileID: 919132149155446097, guid: 19479a1e030689244bcd591a0c8c7c7a, type: 3}
+    height: 1.45
+  - model: {fileID: 919132149155446097, guid: f01e671dc93c20b428df2684039323f6, type: 3}
+    height: 1.45
+  - model: {fileID: 919132149155446097, guid: 9f0ffc70953329d4d9cd7a26e9b0d05c, type: 3}
+    height: 1.6
+  - model: {fileID: 919132149155446097, guid: aa7c245adf6d8db448c1a0465e015f96, type: 3}
+    height: 1.65
+  - model: {fileID: 919132149155446097, guid: 951840028d2a03f4fa3c23450896c9da, type: 3}
+    height: 1.5

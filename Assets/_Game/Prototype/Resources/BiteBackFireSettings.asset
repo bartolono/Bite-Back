@@ -1,0 +1,36 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cbf8d5532441422c91a03a5dcd1b2bda, type: 3}
+  m_Name: BiteBackFireSettings
+  m_EditorClassIdentifier: Assembly-CSharp::BiteBack.Prototype.BiteBackFireSettings
+  enabledInGame: 1
+  particleMaterial: {fileID: 2100000, guid: 6793510431645620960fc10f2737661f, type: 2}
+  maxActiveFires: 12
+  visibleDistance: 42
+  roofFiresPerDistrict: 2
+  roofs:
+  - model: {fileID: 919132149155446097, guid: 26ad2eb1fc5b31341a748bdcd268f336, type: 3}
+    normalizedPosition: {x: 0, y: 0.9664497, z: 0}
+  - model: {fileID: 919132149155446097, guid: 15a6f8d205ff97544a191414e737c0cc, type: 3}
+    normalizedPosition: {x: 0, y: 0.69934064, z: 0}
+  - model: {fileID: 919132149155446097, guid: f41062b248ead784ebcb2d4ecaa78c78, type: 3}
+    normalizedPosition: {x: 0, y: 0.8852525, z: 0}
+  - model: {fileID: 919132149155446097, guid: c38ea40f9881940449d2e43d3c204d47, type: 3}
+    normalizedPosition: {x: 0, y: 1, z: 0}
+  - model: {fileID: 919132149155446097, guid: c97b6cae6fea10949958a824c72368f5, type: 3}
+    normalizedPosition: {x: 0, y: 0.9280743, z: 0}
+  - model: {fileID: 919132149155446097, guid: c6dff56190a8f254aab24a8970dd76e7, type: 3}
+    normalizedPosition: {x: 0, y: 0.98994595, z: 0}
+  - model: {fileID: 919132149155446097, guid: 44f1e2ae8102cd6409bf7a21ad5c8e37, type: 3}
+    normalizedPosition: {x: 0, y: 0.8163266, z: 0}
+  - model: {fileID: 919132149155446097, guid: c9e708d9a6a5c4d41a6a56fbfdae25f6, type: 3}
+    normalizedPosition: {x: 0, y: 0.8483251, z: 0}

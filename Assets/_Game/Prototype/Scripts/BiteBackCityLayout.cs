@@ -57,6 +57,7 @@ namespace BiteBack.Prototype
         public bool Residential;
         public readonly List<CityPlot> Plots = new List<CityPlot>(4);
         public readonly List<CityFence> Fences = new List<CityFence>(3);
+        public readonly List<CityVehicle> Vehicles = new List<CityVehicle>(11);
     }
 
     public struct CityYardEntrance
@@ -86,8 +87,12 @@ namespace BiteBack.Prototype
         public const int West = 1, East = 2, South = 4, North = 8;
         readonly int seed;
         readonly CityBuildingSize[] buildingSizes;
-        public BiteBackCityLayout(int seed, CityBuildingSize[] sizes = null)
-        { this.seed = seed; buildingSizes = sizes == null ? null : (CityBuildingSize[])sizes.Clone(); }
+        readonly CityVehicleSize[] vehicleSizes;
+        public BiteBackCityLayout(int seed, CityBuildingSize[] sizes = null, CityVehicleSize[] cars = null)
+        {
+            this.seed = seed; buildingSizes = sizes == null ? null : (CityBuildingSize[])sizes.Clone();
+            vehicleSizes = cars == null ? null : (CityVehicleSize[])cars.Clone();
+        }
 
         public static int FloorDiv(int value, int divisor)
         { int q = value / divisor; return value % divisor < 0 ? q - 1 : q; }
@@ -132,7 +137,12 @@ namespace BiteBack.Prototype
 
         public CityChunk Generate(CityChunkKey key)
         {
-            if (IsResidential(key)) return BiteBackResidentialLayout.Generate(this, key, buildingSizes);
+            if (IsResidential(key))
+            {
+                var residential = BiteBackResidentialLayout.Generate(this, key, buildingSizes);
+                BiteBackTrafficLayout.Populate(this, residential, vehicleSizes);
+                return residential;
+            }
             var chunk = new CityChunk { Key = key };
             for (int qz = 0; qz < 2; qz++)
                 for (int qx = 0; qx < 2; qx++)
@@ -175,6 +185,7 @@ namespace BiteBack.Prototype
                     }
                     chunk.Plots.Add(plot);
                 }
+            BiteBackTrafficLayout.Populate(this, chunk, vehicleSizes);
             return chunk;
         }
 

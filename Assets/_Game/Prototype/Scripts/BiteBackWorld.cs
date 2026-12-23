@@ -19,6 +19,11 @@ namespace BiteBack.Prototype
         CityBuildingSize[] buildingSizes;
         GameObject treeTemplate;
         GameObject[] fenceTemplates;
+        GameObject[] vehicleTemplates = new GameObject[0];
+        CityVehicleSize[] vehicleSizes = new CityVehicleSize[0];
+        Material burntCarMaterial;
+        BiteBackFireSettings fireSettings;
+        BiteBackAmbientFire fire;
         readonly List<Material> fenceMaterials = new List<Material>();
         Material[] surfaceMaterials;
 
@@ -27,17 +32,20 @@ namespace BiteBack.Prototype
             public GameObject Root;
             public Mesh Surface;
             public CityChunk Data;
-            public int PlotsBuilt, FencesBuilt;
-            public bool Ready { get { return PlotsBuilt == Data.Plots.Count && FencesBuilt == Data.Fences.Count; } }
+            public int PlotsBuilt, FencesBuilt, VehiclesBuilt, RoofFires;
+            public bool Ready { get { return PlotsBuilt == Data.Plots.Count && FencesBuilt == Data.Fences.Count && VehiclesBuilt == Data.Vehicles.Count; } }
         }
 
         public void Generate(int seed, BiteBackSettings source)
         {
             settings = source;
             citySettings = Resources.Load<BiteBackCitySettings>("BiteBackCitySettings");
+            fireSettings = Resources.Load<BiteBackFireSettings>("BiteBackFireSettings");
+            fire = gameObject.AddComponent<BiteBackAmbientFire>();
+            fire.Initialize(fireSettings);
             CreateMaterials();
             CreateTemplates();
-            Grid = new CityGrid(seed, buildingSizes);
+            Grid = new CityGrid(seed, buildingSizes, vehicleSizes);
             Navigation = new BiteBackNavigation(Grid);
             SyncChunks();
             // The first spawn and camera must see complete terrain immediately.
@@ -125,6 +133,29 @@ namespace BiteBack.Prototype
                 }
                 fenceTemplates[i] = holder;
             }
+            CreateVehicleTemplates(templates.transform);
+        }
+
+        void CreateVehicleTemplates(Transform parent)
+        {
+            var config = Resources.Load<BiteBackTrafficSettings>("BiteBackTrafficSettings");
+            if (config == null || !config.enabledInGame || config.material == null || config.vehicles == null) return;
+            burntCarMaterial = new Material(config.material) { name = "Burnt car", enableInstancing = true };
+            if (burntCarMaterial.HasProperty("_BaseColor")) burntCarMaterial.SetColor("_BaseColor", new Color(.30f, .27f, .24f));
+            var models = new List<GameObject>();
+            var sizes = new List<CityVehicleSize>();
+            foreach (var visual in config.vehicles)
+            {
+                if (visual == null || visual.model == null) continue;
+                var model = BiteBackVisuals.Model(visual.model, parent, config.material,
+                    Mathf.Clamp(visual.height, 1, 2), 1.85f, 4.2f, false);
+                if (model == null) continue;
+                Bounds bounds;
+                if (!BiteBackVisuals.GeometryBounds(model.transform, out bounds)) { Destroy(model); continue; }
+                models.Add(model);
+                sizes.Add(new CityVehicleSize(bounds.size.x, bounds.size.z, bounds.size.y));
+            }
+            vehicleTemplates = models.ToArray(); vehicleSizes = sizes.ToArray();
         }
 
         void SyncChunks()
@@ -135,6 +166,7 @@ namespace BiteBack.Prototype
             foreach (var key in remove)
             {
                 var view = chunks[key];
+                fire.Unregister(key);
                 view.Root.SetActive(false);
                 Destroy(view.Root);
                 Destroy(view.Surface);
@@ -168,6 +200,8 @@ namespace BiteBack.Prototype
                 { AddPlot(view, view.Data.Plots[view.PlotsBuilt++]); budget--; }
                 else if (view.FencesBuilt < view.Data.Fences.Count)
                 { AddFence(view, view.Data.Fences[view.FencesBuilt++]); budget--; }
+                else if (view.VehiclesBuilt < view.Data.Vehicles.Count)
+                { AddVehicle(view, view.Data.Vehicles[view.VehiclesBuilt++]); budget--; }
                 if (view.Ready) pending.Dequeue();
             }
         }
@@ -260,6 +294,33 @@ namespace BiteBack.Prototype
         static float LocalX(CityChunk chunk, int x) { return (x - chunk.Key.X * BiteBackCityLayout.ChunkCells) * CityGrid.CellSize; }
         static float LocalZ(CityChunk chunk, int z) { return (z - chunk.Key.Z * BiteBackCityLayout.ChunkCells) * CityGrid.CellSize; }
 
+        void AddVehicle(ChunkView view, CityVehicle car)
+        {
+            var root = new GameObject(car.Barricade ? "Car barricade" : "Parked car");
+            root.transform.SetParent(view.Root.transform, false);
+            root.transform.localPosition = new Vector3(car.X - view.Data.Key.X * BiteBackCityLayout.ChunkSize,
+                0, car.Z - view.Data.Key.Z * BiteBackCityLayout.ChunkSize);
+            root.transform.localRotation = Quaternion.Euler(0, car.Yaw, 0);
+            var collider = root.AddComponent<BoxCollider>();
+            collider.center = Vector3.up * car.Size.Height / 2;
+            collider.size = new Vector3(car.Size.Width, car.Size.Height, car.Size.Depth);
+            var model = Instantiate(vehicleTemplates[car.Variant], root.transform, false);
+            model.transform.localPosition = Vector3.zero;
+            model.transform.localRotation = Quaternion.Euler(0, 0, 0);
+            model.transform.localScale = Vector3.one;
+            if (car.Burning)
+            {
+                foreach (var renderer in model.GetComponentsInChildren<Renderer>(true))
+                {
+                    var materials = new Material[Mathf.Max(1, renderer.sharedMaterials.Length)];
+                    for (int i = 0; i < materials.Length; i++) materials[i] = burntCarMaterial;
+                    renderer.sharedMaterials = materials;
+                }
+                var hood = root.transform.position + Quaternion.Euler(0, car.Yaw, 0) * new Vector3(0, car.Size.Height * .66f, car.Size.Depth * .28f);
+                fire.Register(view.Data.Key, hood, 1, Grid.Layout.Hash(BiteBackCityLayout.Cell(car.X), BiteBackCityLayout.Cell(car.Z), 443));
+            }
+        }
+
         void AddPlot(ChunkView view, CityPlot plot)
         {
             foreach (var b in plot.Obstacles)
@@ -283,6 +344,18 @@ namespace BiteBack.Prototype
                 model.transform.localRotation = Quaternion.Euler(0, b.QuarterTurns * 90, 0);
                 // The template already has uniform model scale; rotation must not stretch it.
                 model.transform.localScale = Vector3.one;
+                if (building && fireSettings != null && fireSettings.enabledInGame &&
+                    view.RoofFires < Mathf.Clamp(fireSettings.roofFiresPerDistrict, 0, 3) && Grid.Layout.Hash(b.X, b.Z, 449) % 5 == 0)
+                {
+                    Vector3 roof;
+                    if (settings.buildings != null && variant < settings.buildings.Length && settings.buildings[variant] != null &&
+                        fireSettings.TryRoof(settings.buildings[variant].model, out roof))
+                    {
+                        var position = obstacle.transform.position + Quaternion.Euler(0, b.QuarterTurns * 90, 0) * (roof * height);
+                        fire.Register(view.Data.Key, position, 1.3f, Grid.Layout.Hash(b.X, b.Z, 457));
+                        view.RoofFires++;
+                    }
+                }
             }
         }
 
@@ -297,6 +370,7 @@ namespace BiteBack.Prototype
             if (Grid.CenterAt(c.x, c.y)) SyncChunks();
             StreamPlots(citySettings == null ? 1 : Mathf.Clamp(citySettings.plotsPerFrame, 1, 4));
             Navigation.UpdateTarget(new BiteBackNavPoint(player.x, player.z));
+            fire.Tick(player, Time.deltaTime);
         }
         public bool ReadyAt(Vector3 position)
         {
@@ -333,6 +407,7 @@ namespace BiteBack.Prototype
         }
         void OnDestroy()
         {
+            if (burntCarMaterial != null) Destroy(burntCarMaterial);
             foreach (var material in fenceMaterials) if (material != null) Destroy(material);
             foreach (var view in chunks.Values) if (view.Surface != null) Destroy(view.Surface);
             if (surfaceMaterials != null)
