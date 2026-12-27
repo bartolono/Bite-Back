@@ -8,7 +8,7 @@ This is my Unity game project created as part of my studies at WSB Merito Univer
 
 **Bite Back** is a low-poly, isometric zombie survival shooter for Android. Explore a procedurally generated city, survive increasingly difficult hordes and earn money to unlock and upgrade weapons.
 
-The project is still in development. The latest gameplay update is **0.7.5**.
+The project is still in development. The latest gameplay update is **0.7.6**.
 
 ## List of contents
 
@@ -29,6 +29,7 @@ The project is still in development. The latest gameplay update is **0.7.5**.
 - Buildings keep consistent proportions; player and zombie silhouettes remain visible behind walls.
 - Manual aiming or automatic firing, selected before each run.
 - Growing hordes with regular zombies, sprinters and brutes.
+- Increasing pressure in long runs, with offscreen arrivals that gradually favor the direction of travel.
 - Blaster, shotgun and rifle, with permanent upgrades that continue beyond level five. Costs rise and later stat gains gradually diminish.
 - Healing, temporary damage boosts and grenade pickups.
 - Score based on kills, combos, survival time and maximum distance from the starting point.
@@ -84,7 +85,13 @@ Weapon prices and upgrades are configured automatically after importing version 
 
 All prices above are in-game dollars. Beyond level five, costs grow from the fifth price using configurable linear and quadratic factors, rounded up to five dollars. With the defaults, blaster upgrades to levels 6, 10 and 20 cost 370, 825 and 3,225 dollars. There is no gameplay level cap; integer storage boundaries are guarded against overflow. The first five levels retain their previous bonuses. Further damage gains diminish, while reload time cannot fall below 40% of its base value. Existing wallets, unlocked weapons, upgrade levels, purchase records and rewarded-ad claims remain valid. The conversion of 100 points to one dollar and optional doubled run rewards are unchanged.
 
-For Google Play closed tests, build a signed Android App Bundle (AAB) using the existing app identifier and upload key. Every uploaded build needs a higher Android Bundle Version Code. The **0.7.5** editor migration upgrades earlier numeric versions once and preserves later or custom version strings. Real purchases and ads require their respective local/store configuration and device testing.
+Run balance is updated automatically after importing **0.7.6**. **Bite Back > 10 Configure Run Balance** opens `Assets/_Game/Prototype/Resources/BiteBackRunBalanceSettings.asset`. The recognized original difficulty curve is upgraded; custom curves and later edits remain intact. The opening, horde schedule, weapon stats and existing pool size are preserved. The current project uses a pool of 28 zombies.
+
+After the final difficulty stage (10 minutes by default, with the existing bounded distance contribution), newly spawned enemies gain additional health and reinforcement intervals gradually shorten. Defaults add 4% of the final-stage base health and 2% of its base reinforcement rate per extra minute. Type and horde modifiers still apply. Existing enemies keep their spawn-time stats.
+
+From minutes 2 to 8, the chance of favoring an arrival ahead of the player's actual movement rises from 0% to 60%. Candidates still require a reachable free location 16–35 units away and outside the camera view. The search has eight bounded attempts and retains a safe fallback when no preferred candidate is available. While this pressure is active, offscreen living zombies more than 40 units behind a moving player can return to the existing pool without awarding kills or loot. Normal distant cleanup remains in place. Standing still or aiming a gun backwards does not create a false movement direction.
+
+For Google Play closed tests, build a signed Android App Bundle (AAB) using the existing app identifier and upload key. Every uploaded build needs a higher Android Bundle Version Code. The **0.7.6** editor migration upgrades earlier numeric versions once and preserves later or custom version strings. Real purchases and ads require their respective local/store configuration and device testing.
 
 ## Repository structure
 
@@ -97,6 +104,7 @@ For Google Play closed tests, build a signed Android App Bundle (AAB) using the 
 | `ProjectSettings` | Unity project settings |
 | `Tests/Economy` | Unlimited progression, prices, old saves, file persistence, economy migration and version checks |
 | `Tests/Shop` | Purchase delivery, receipt replay, save failures and billing adapter regression checks |
+| `Tests/Balance` | Long-run progression, pool budgets, directional arrivals, migration and version checks |
 
 The C# checks run with .NET 8. Editor and billing integration checks use API test doubles; they do not replace Play Mode, Android builds or device performance checks.
 

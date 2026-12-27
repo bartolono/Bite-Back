@@ -6,6 +6,7 @@ namespace BiteBack.Prototype
     public sealed class BiteBackRunBalanceSettings : ScriptableObject
     {
         [SerializeField, HideInInspector] int hordeTimingVersion;
+        [SerializeField, HideInInspector] int difficultyCurveVersion;
         [Header("Krótsza pogoń i rosnący czas hord (sekundy)")]
         [Range(0, 30)] public float initialSpawnDelay = 3;
         [Min(0)] public float firstHordeAt = 30;
@@ -29,8 +30,27 @@ namespace BiteBack.Prototype
         [Range(0, 120)] public float maxDistanceBonusSeconds = 25;
         [Header("Krzywa trudności — wartości pomiędzy etapami są interpolowane")]
         public BiteBackDifficultyStage[] stages = BiteBackRunBalance.DefaultStages();
+        [Header("Dalszy wzrost po ostatnim etapie krzywej")]
+        [Tooltip("Przyrost bazowego HP na minutę po ostatnim etapie, względem jego HP. 0.04 = +4%. Zero wyłącza dalszy wzrost.")]
+        [Range(0, .5f)] public float lateHealthGrowthPerMinute = .04f;
+        [Tooltip("Tempo napływu = końcowe tempo × (1 + ta wartość × minuty po ostatnim etapie). Limit żywych zombie pozostaje bez zmian.")]
+        [Range(0, .2f)] public float lateSpawnGrowthPerMinute = .02f;
+        [Header("Narastający napływ z kierunku ruchu — zawsze poza ekranem")]
+        [Min(0)] public float forwardBiasStartSeconds = 120;
+        [Min(0)] public float forwardBiasFullSeconds = 480;
+        [Tooltip("Maksymalna szansa preferowania miejsca przed graczem. Brak wolnego miejsca pozwala na zwykłe pojawienie z innego kierunku.")]
+        [Range(0, .75f)] public float forwardSpawnChance = .6f;
 
         public bool NeedsHordeTimingUpgrade { get { return hordeTimingVersion < 4; } }
+        public bool NeedsDifficultyUpgrade { get { return difficultyCurveVersion < 1; } }
+
+        public bool UpgradeDifficulty()
+        {
+            if (!NeedsDifficultyUpgrade) return false;
+            stages = BiteBackRunBalance.EffectiveStages(stages, difficultyCurveVersion);
+            difficultyCurveVersion = 1;
+            return true;
+        }
 
         public bool UpgradeHordeTiming()
         {
@@ -60,7 +80,11 @@ namespace BiteBack.Prototype
                 hordeIntervalMultiplier = hordeIntervalMultiplier,
                 extraHordeZombies = extraHordeZombies, hordeBatchSize = hordeBatchSize,
                 distanceSecondsPerMeter = distanceSecondsPerMeter,
-                maxDistanceBonusSeconds = maxDistanceBonusSeconds, stages = stages
+                maxDistanceBonusSeconds = maxDistanceBonusSeconds,
+                stages = BiteBackRunBalance.EffectiveStages(stages, difficultyCurveVersion),
+                lateHealthGrowthPerMinute = lateHealthGrowthPerMinute, lateSpawnGrowthPerMinute = lateSpawnGrowthPerMinute,
+                forwardBiasStartSeconds = forwardBiasStartSeconds, forwardBiasFullSeconds = forwardBiasFullSeconds,
+                forwardSpawnChance = forwardSpawnChance
             };
         }
     }

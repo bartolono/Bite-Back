@@ -36,6 +36,11 @@ namespace BiteBack.Prototype
         public int hordeBatchSize = 2;
         public float distanceSecondsPerMeter = .4f;
         public float maxDistanceBonusSeconds = 25;
+        public float lateHealthGrowthPerMinute = .04f;
+        public float lateSpawnGrowthPerMinute = .02f;
+        public float forwardBiasStartSeconds = 120;
+        public float forwardBiasFullSeconds = 480;
+        public float forwardSpawnChance = .6f;
         public BiteBackDifficultyStage[] stages = DefaultStages();
 
         public static BiteBackDifficultyStage[] DefaultStages()
@@ -44,11 +49,33 @@ namespace BiteBack.Prototype
             {
                 new BiteBackDifficultyStage(0,   2.8f, 6,  42, 1.7f,  8, 1f),
                 new BiteBackDifficultyStage(45,  2.2f, 10, 48, 1.95f, 8, .95f),
-                new BiteBackDifficultyStage(120, 1.65f,16, 56, 2.25f,10, .9f),
-                new BiteBackDifficultyStage(240, 1.15f,22, 64, 2.55f,10, .85f),
-                new BiteBackDifficultyStage(360, .9f, 28, 72, 2.8f, 12, .8f),
-                new BiteBackDifficultyStage(600, .7f, 28, 84, 3.1f, 12, .75f)
+                new BiteBackDifficultyStage(120, 1.5f, 16, 56, 2.4f, 10, .9f),
+                new BiteBackDifficultyStage(240, .95f,24, 68, 2.85f,10, .85f),
+                new BiteBackDifficultyStage(360, .75f,28, 80, 3.2f, 12, .8f),
+                new BiteBackDifficultyStage(600, .6f, 28, 96, 3.6f, 14, .75f)
             };
+        }
+
+        // Migrate only the complete known prototype curve; retain custom stages and later edits.
+        public static BiteBackDifficultyStage[] EffectiveStages(BiteBackDifficultyStage[] source, int version)
+        {
+            if (version >= 1 || source == null || source.Length != 6) return source;
+            var old = new[] {
+                new BiteBackDifficultyStage(0,2.8f,6,42,1.7f,8,1),
+                new BiteBackDifficultyStage(45,2.2f,10,48,1.95f,8,.95f),
+                new BiteBackDifficultyStage(120,1.65f,16,56,2.25f,10,.9f),
+                new BiteBackDifficultyStage(240,1.15f,22,64,2.55f,10,.85f),
+                new BiteBackDifficultyStage(360,.9f,28,72,2.8f,12,.8f),
+                new BiteBackDifficultyStage(600,.7f,28,84,3.1f,12,.75f)
+            };
+            for (int i = 0; i < old.Length; i++)
+            {
+                var a = source[i]; var b = old[i];
+                if (a == null || a.seconds != b.seconds || a.spawnInterval != b.spawnInterval || a.maxAlive != b.maxAlive ||
+                    a.zombieHealth != b.zombieHealth || a.zombieSpeed != b.zombieSpeed || a.zombieDamage != b.zombieDamage ||
+                    a.attackInterval != b.attackInterval) return source;
+            }
+            return DefaultStages();
         }
     }
 
@@ -62,7 +89,7 @@ namespace BiteBack.Prototype
     {
         public BiteBackRunPhase Phase;
         public int Wave, MaxAlive, BatchSize;
-        public float SpawnInterval, NextHordeIn, HordeDuration, HordeRemaining;
+        public float SpawnInterval, NextHordeIn, HordeDuration, HordeRemaining, ForwardSpawnChance;
         public BiteBackSpawnStats Zombie;
     }
 
@@ -78,6 +105,7 @@ namespace BiteBack.Prototype
     {
         readonly float initialDelay, firstHorde, betweenHordes, gapDecrease, minimumGap, horde, growth, hordeMultiplier;
         readonly float distanceFactor, maxDistanceBonus;
+        readonly float lateHealthGrowth, lateSpawnGrowth, forwardStart, forwardFull, forwardChance;
         readonly int extraHorde, hordeBatch;
         readonly BiteBackDifficultyStage[] stages;
         double nextSpawn, lastTime;
@@ -99,6 +127,11 @@ namespace BiteBack.Prototype
             hordeBatch = Clamp(value.hordeBatchSize, 1, 4);
             distanceFactor = Clean(value.distanceSecondsPerMeter, 0, 2, .4f);
             maxDistanceBonus = Clean(value.maxDistanceBonusSeconds, 0, 120, 25);
+            lateHealthGrowth = Clean(value.lateHealthGrowthPerMinute, 0, .5f, .04f);
+            lateSpawnGrowth = Clean(value.lateSpawnGrowthPerMinute, 0, .2f, .02f);
+            forwardStart = Clean(value.forwardBiasStartSeconds, 0, 86400, 120);
+            forwardFull = Math.Max(forwardStart + 1, Clean(value.forwardBiasFullSeconds, 0, 86400, 480));
+            forwardChance = Clean(value.forwardSpawnChance, 0, .75f, .6f);
             stages = CopyStages(value.stages);
             Reset();
         }
@@ -147,6 +180,11 @@ namespace BiteBack.Prototype
                     AttackInterval = Lerp(lower.attackInterval, upper.attackInterval, blend)
                 }
             };
+            // Continue after the final authored stage. This only affects newly spawned enemies.
+            double lateMinutes = Math.Max(0, age - stages[stages.Length - 1].seconds) / 60;
+            result.Zombie.Health = (float)Math.Min(10000, result.Zombie.Health * (1 + lateMinutes * lateHealthGrowth));
+            result.SpawnInterval = (float)Math.Max(.2, result.SpawnInterval / (1 + lateMinutes * lateSpawnGrowth));
+            result.ForwardSpawnChance = forwardChance * (float)Math.Max(0, Math.Min(1, (seconds - forwardStart) / (forwardFull - forwardStart)));
             SetHordeTiming(seconds, ref result);
             if (result.Phase == BiteBackRunPhase.Horde)
             {

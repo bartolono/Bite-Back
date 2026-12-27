@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: BiteBackRunBalanceSettings
   m_EditorClassIdentifier: Assembly-CSharp::BiteBack.Prototype.BiteBackRunBalanceSettings
   hordeTimingVersion: 4
+  difficultyCurveVersion: 1
   initialSpawnDelay: 3
   firstHordeAt: 30
   timeBetweenHordes: 30
@@ -41,30 +42,35 @@ MonoBehaviour:
     zombieDamage: 8
     attackInterval: 0.95
   - seconds: 120
-    spawnInterval: 1.65
+    spawnInterval: 1.5
     maxAlive: 16
     zombieHealth: 56
-    zombieSpeed: 2.25
+    zombieSpeed: 2.4
     zombieDamage: 10
     attackInterval: 0.9
   - seconds: 240
-    spawnInterval: 1.15
-    maxAlive: 22
-    zombieHealth: 64
-    zombieSpeed: 2.55
+    spawnInterval: 0.95
+    maxAlive: 24
+    zombieHealth: 68
+    zombieSpeed: 2.85
     zombieDamage: 10
     attackInterval: 0.85
   - seconds: 360
-    spawnInterval: 0.9
+    spawnInterval: 0.75
     maxAlive: 28
-    zombieHealth: 72
-    zombieSpeed: 2.8
+    zombieHealth: 80
+    zombieSpeed: 3.2
     zombieDamage: 12
     attackInterval: 0.8
   - seconds: 600
-    spawnInterval: 0.7
+    spawnInterval: 0.6
     maxAlive: 28
-    zombieHealth: 84
-    zombieSpeed: 3.1
-    zombieDamage: 12
+    zombieHealth: 96
+    zombieSpeed: 3.6
+    zombieDamage: 14
     attackInterval: 0.75
+  lateHealthGrowthPerMinute: 0.04
+  lateSpawnGrowthPerMinute: 0.02
+  forwardBiasStartSeconds: 120
+  forwardBiasFullSeconds: 480
+  forwardSpawnChance: 0.6

@@ -55,6 +55,7 @@ namespace BiteBack.Prototype
         bool initialized;
         string currentRunId;
         BiteBackExploration exploration;
+        readonly BiteBackSpawnPressure spawnPressure = new BiteBackSpawnPressure();
 
         public bool RewardBonusClaimed
         { get { return Profile != null && Profile.lastRunId == currentRunId && Profile.lastRunBonusClaimed; } }
@@ -190,6 +191,7 @@ namespace BiteBack.Prototype
             RebuildWorld();
             Score = new RunScore(); LastReward = 0;
             exploration = new BiteBackExploration();
+            spawnPressure.Reset();
             Grenades = 2;
             runDirector = new BiteBackRunDirector(runBalanceSettings == null ? null : runBalanceSettings.CreateBalance());
             zombieTypeDirector = new BiteBackZombieTypeDirector(zombieTypesSettings == null ? null : zombieTypesSettings.CreateConfig());
@@ -217,6 +219,7 @@ namespace BiteBack.Prototype
             if (!IsPlaying) return;
             Vector3 position = Player.transform.position;
             Score.Advance(Time.deltaTime, new Vector2(position.x, position.z).magnitude);
+            spawnPressure.Observe(Score.Seconds, position.x, position.z);
             World.UpdateTarget(position);
             UpdateExploration(position);
             var previousPacing = CurrentPacing;
@@ -249,7 +252,10 @@ namespace BiteBack.Prototype
             {
                 if (!enemy.gameObject.activeSelf) continue;
                 Vector3 delta = enemy.transform.position - position;
-                if (BiteBackExploration.TooFar(delta.x, delta.z)) enemy.Despawn();
+                if (BiteBackExploration.TooFar(delta.x, delta.z) ||
+                    (CurrentPacing.ForwardSpawnChance > 0 && enemy.IsAlive &&
+                        spawnPressure.IsAbandonedBehind(enemy.transform.position.x, enemy.transform.position.z) &&
+                        OutsideView(enemy.transform.position, enemy.ExpectedVisualHeight))) enemy.Despawn();
             }
             foreach (var pickup in pickups)
             {
@@ -295,26 +301,35 @@ namespace BiteBack.Prototype
                         if (enemy.CanRecycle && (available == null || enemy.DefeatedAt < available.DefeatedAt))
                             available = enemy;
                 if (available == null) return;
-                bool spawned = false;
-                for (int attempt = 0; attempt < 8; attempt++)
+                bool preferAhead = spawnPressure.HasDirection && UnityEngine.Random.value < plan.Pacing.ForwardSpawnChance;
+                var choice = new BiteBackSpawnChoice(preferAhead);
+                for (int attempt = 0; attempt < BiteBackSpawnPressure.CandidateAttempts; attempt++)
                 {
                     Vector3 point;
                     if (!World.RandomFree(position, 16, 35, sceneCamera, out point)) break;
                     if (!FreeZombieSpawn(point)) continue;
-                    var type = zombieTypeDirector.Select(plan.Pacing, livingRunners, livingBrutes, UnityEngine.Random.value);
-                    available.Spawn(point, zombieTypeDirector.CreateSpawn(type, plan.Pacing.Zombie, plan.Pacing, settings.playerSpeed));
-                    if (type == BiteBackZombieType.Runner) livingRunners++;
-                    else if (type == BiteBackZombieType.Brute) livingBrutes++;
-                    if (zombieTypeDirector.MarkSpawned(type))
-                        UI.Notice(type == BiteBackZombieType.Runner ?
-                            BiteBackText.Get("Biegacz — szybki, ale mniej wytrzymały!") : BiteBackText.Get("Twardziel — wolny, wytrzymały i mocno uderza!"));
-                    spawned = true;
-                    break;
+                    if (choice.Consider(point.x, point.z, spawnPressure.IsAhead(point.x, point.z))) break;
                 }
                 // Failed placements expire; they cannot accumulate into a later burst.
-                if (!spawned) return;
+                if (!choice.Found) return;
+                var type = zombieTypeDirector.Select(plan.Pacing, livingRunners, livingBrutes, UnityEngine.Random.value);
+                available.Spawn(new Vector3(choice.X, 0, choice.Z),
+                    zombieTypeDirector.CreateSpawn(type, plan.Pacing.Zombie, plan.Pacing, settings.playerSpeed));
+                if (type == BiteBackZombieType.Runner) livingRunners++;
+                else if (type == BiteBackZombieType.Brute) livingBrutes++;
+                if (zombieTypeDirector.MarkSpawned(type))
+                    UI.Notice(type == BiteBackZombieType.Runner ?
+                        BiteBackText.Get("Biegacz — szybki, ale mniej wytrzymały!") : BiteBackText.Get("Twardziel — wolny, wytrzymały i mocno uderza!"));
             }
         }
+        bool OutsideView(Vector3 position, float height)
+        {
+            if (sceneCamera == null) return false;
+            return OutsideViewport(sceneCamera.WorldToViewportPoint(position)) &&
+                OutsideViewport(sceneCamera.WorldToViewportPoint(position + Vector3.up * height));
+        }
+        static bool OutsideViewport(Vector3 point)
+        { return point.z <= 0 || point.x < -.1f || point.x > 1.1f || point.y < -.1f || point.y > 1.1f; }
         bool FreeZombieSpawn(Vector3 point)
         {
             foreach (var enemy in enemies)
