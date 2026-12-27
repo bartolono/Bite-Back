@@ -60,7 +60,7 @@ namespace BiteBack.Prototype
         public void Register(CityChunkKey owner, Vector3 position, float scale, uint seed)
         {
             if (particles == null) return;
-            sites.Add(new Site { Owner = owner, Position = position, Scale = Mathf.Clamp(scale, .6f, 1.5f), Random = new System.Random((int)seed) });
+            sites.Add(new Site { Owner = owner, Position = position, Scale = Mathf.Clamp(scale, .6f, 4f), Random = new System.Random((int)seed) });
             selectionClock = 0;
         }
         public void Unregister(CityChunkKey owner)

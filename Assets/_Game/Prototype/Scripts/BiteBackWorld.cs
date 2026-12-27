@@ -352,7 +352,7 @@ namespace BiteBack.Prototype
                         fireSettings.TryRoof(settings.buildings[variant].model, out roof))
                     {
                         var position = obstacle.transform.position + Quaternion.Euler(0, b.QuarterTurns * 90, 0) * (roof * height);
-                        fire.Register(view.Data.Key, position, 1.3f, Grid.Layout.Hash(b.X, b.Z, 457));
+                        fire.Register(view.Data.Key, position, 2.6f, Grid.Layout.Hash(b.X, b.Z, 457));
                         view.RoofFires++;
                     }
                 }
