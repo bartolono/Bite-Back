@@ -451,36 +451,38 @@ namespace BiteBack.Prototype
             menuMoney.text = L("PORTFEL   ") + game.Profile.money + " $";
             bestScore.text = L("Rekord: ") + game.Profile.bestScore + L(" pkt");
             equipped.text = L("Wyposażenie: ") + L(game.settings.weapons[game.Profile.selected].title) + "  •  " +
-                game.WeaponUpgrades.LevelOf(game.Profile, game.Profile.selected) + "/" + BiteBackWeaponUpgradeRules.MaxLevel;
+                L("Poziom ") + game.WeaponUpgrades.LevelOf(game.Profile, game.Profile.selected);
             armoryMoney.text = game.Profile.money + " $";
             for (int i = 0; i < 3; i++)
             {
                 bool selected = game.Profile.selected == i;
                 bool owned = game.Profile.unlocked[i];
-                Caption(weaponButtons[i], owned ? (selected ? L("WYBRANA") : L("WYBIERZ")) : L("KUP ZA ") + game.settings.weapons[i].price + " $");
-                weaponButtons[i].interactable = !selected;
+                int unlockPrice = game.WeaponUnlockPrice(i);
+                Caption(weaponButtons[i], owned ? (selected ? L("WYBRANA") : L("WYBIERZ")) : L("KUP ZA ") + unlockPrice + " $");
+                weaponButtons[i].interactable = !selected && (owned || game.Profile.money >= unlockPrice);
                 weaponStripes[i].color = selected ? Accent : Muted;
                 var offer = game.WeaponUpgrades.Quote(game.Profile, i);
                 upgradeOffers[i] = offer;
                 var current = game.WeaponAtLevel(i, offer.Level);
-                weaponLevels[i].text = owned ? L("ULEPSZENIA ") + offer.Level + "/" + BiteBackWeaponUpgradeRules.MaxLevel : L("ZABLOKOWANA");
+                weaponLevels[i].text = owned ? L("ULEPSZENIA ") + offer.Level : L("ZABLOKOWANA");
                 weaponCurrentStats[i].text = L("Obrażenia: ") + WeaponDamage(current) + L("\nMagazynek: ") + current.magazine +
                     L("\nPrzeładowanie: ") + current.reloadSeconds.ToString("0.00", BiteBackText.Culture) + " s";
                 upgradeButtons[i].interactable = offer.State == BiteBackUpgradeState.Ready;
                 if (!owned)
                 {
-                    weaponNextStats[i].text = L("Kup broń, aby odblokować\n5 trwałych ulepszeń.");
+                    weaponNextStats[i].text = L("Kup broń, aby ją ulepszać.\nKolejne poziomy są droższe.") +
+                        (game.Profile.money < unlockPrice ? L("\nBrakuje ") + (unlockPrice - game.Profile.money) + " $" : "");
                     Caption(upgradeButtons[i], L("NAJPIERW KUP BROŃ"));
                 }
                 else if (offer.State == BiteBackUpgradeState.Maximum)
                 {
-                    weaponNextStats[i].text = L("Wszystkie ulepszenia kupione.\nBroń gotowa do walki!");
+                    weaponNextStats[i].text = L("Broń gotowa do walki!");
                     Caption(upgradeButtons[i], L("MAKSYMALNY POZIOM"));
                 }
                 else
                 {
                     var next = game.WeaponAtLevel(i, offer.Level + 1);
-                    weaponNextStats[i].text = L("Następne ulepszenie ") + (offer.Level + 1) + "/" + BiteBackWeaponUpgradeRules.MaxLevel +
+                    weaponNextStats[i].text = L("Następne ulepszenie ") + (offer.Level + 1) +
                         L("\nObrażenia: ") + current.damage.ToString("0.#", BiteBackText.Culture) + " → " + next.damage.ToString("0.#", BiteBackText.Culture) +
                         (current.pellets > 1 ? L(" / śrut") : "") + L("\nPrzeład.: ") + current.reloadSeconds.ToString("0.00", BiteBackText.Culture) +
                         " → " + next.reloadSeconds.ToString("0.00", BiteBackText.Culture) + " s";
@@ -488,7 +490,7 @@ namespace BiteBack.Prototype
                         (offer.State == BiteBackUpgradeState.NotEnoughMoney ? L("\nBrakuje ") + (offer.Cost - game.Profile.money) + " $" : ""));
                 }
             }
-            armoryHint.text = L("Ulepszenia są trwałe i działają w obu trybach. Płacisz dolarami z portfela.");
+            armoryHint.text = L("Ulepszaj dalej: koszty rosną, a przyrosty statystyk stopniowo maleją. Poziomy są trwałe.");
         }
         static string WeaponDamage(WeaponSpec weapon)
         { return weapon.damage.ToString("0.#", BiteBackText.Culture) + (weapon.pellets > 1 ? " × " + weapon.pellets : ""); }

@@ -8,7 +8,7 @@ This is my Unity game project created as part of my studies at WSB Merito Univer
 
 **Bite Back** is a low-poly, isometric zombie survival shooter for Android. Explore a procedurally generated city, survive increasingly difficult hordes and earn money to unlock and upgrade weapons.
 
-The project is still in development. The latest gameplay update is **0.7.4**.
+The project is still in development. The latest gameplay update is **0.7.5**.
 
 ## List of contents
 
@@ -29,7 +29,7 @@ The project is still in development. The latest gameplay update is **0.7.4**.
 - Buildings keep consistent proportions; player and zombie silhouettes remain visible behind walls.
 - Manual aiming or automatic firing, selected before each run.
 - Growing hordes with regular zombies, sprinters and brutes.
-- Blaster, shotgun and rifle, with five upgrade levels per weapon.
+- Blaster, shotgun and rifle, with permanent upgrades that continue beyond level five. Costs rise and later stat gains gradually diminish.
 - Healing, temporary damage boosts and grenade pickups.
 - Score based on kills, combos, survival time and maximum distance from the starting point.
 - Every 100 points converts into 1 in-game dollar at the end of a run.
@@ -38,7 +38,7 @@ The project is still in development. The latest gameplay update is **0.7.4**.
 - English and Polish support, with automatic Polish selection on Polish-language devices and manual language selection in settings.
 - Local progression, sound effects, settings and a credits screen.
 
-Further balancing, mobile optimization, bridges and additional environmental variety are planned. Public Google Play release preparation is ongoing.
+Further balancing, mobile optimization, bridges and additional environmental variety are planned. The project is intended for university assessment and is available to invited testers through Google Play closed testing.
 
 ## Controls
 
@@ -74,7 +74,17 @@ Ambient fire uses the existing combat particle material. **Bite Back > 22 Config
 
 Fire and smoke share one particle system, capped at 256 particles. By default, only the twelve nearest fire sites within 42 metres emit particles, with at most two burning roofs per district. These limits are configurable in `BiteBackFireSettings`. There are no additional dynamic lights or fire-damage mechanics. Device frame rate still needs profiling.
 
-For Google Play, build a signed Android App Bundle (AAB) using the existing app identifier and upload key. Every uploaded build needs a higher Android Bundle Version Code. The **0.7.4** editor migration upgrades earlier numeric versions once and preserves later or custom version strings. Real purchases and ads require their respective local/store configuration and device testing.
+Weapon prices and upgrades are configured automatically after importing version **0.7.5**. Use **Bite Back > 24 Configure Economy** to open `Assets/_Game/Prototype/Resources/BiteBackWeaponUpgradeSettings.asset`. The older **12 Configure Weapon Upgrades** command opens the same configuration. Recognized prototype prices are migrated once; custom upgrade tables and existing player progress are preserved.
+
+| Weapon | Unlock price | Upgrade 1 | Upgrade 2 | Upgrade 3 | Upgrade 4 | Upgrade 5 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Blaster | Free | 60 | 90 | 135 | 200 | 300 |
+| Shotgun | 300 | 90 | 135 | 200 | 300 | 450 |
+| Rifle | 750 | 120 | 180 | 270 | 400 | 600 |
+
+All prices above are in-game dollars. Beyond level five, costs grow from the fifth price using configurable linear and quadratic factors, rounded up to five dollars. With the defaults, blaster upgrades to levels 6, 10 and 20 cost 370, 825 and 3,225 dollars. There is no gameplay level cap; integer storage boundaries are guarded against overflow. The first five levels retain their previous bonuses. Further damage gains diminish, while reload time cannot fall below 40% of its base value. Existing wallets, unlocked weapons, upgrade levels, purchase records and rewarded-ad claims remain valid. The conversion of 100 points to one dollar and optional doubled run rewards are unchanged.
+
+For Google Play closed tests, build a signed Android App Bundle (AAB) using the existing app identifier and upload key. Every uploaded build needs a higher Android Bundle Version Code. The **0.7.5** editor migration upgrades earlier numeric versions once and preserves later or custom version strings. Real purchases and ads require their respective local/store configuration and device testing.
 
 ## Repository structure
 
@@ -85,11 +95,10 @@ For Google Play, build a signed Android App Bundle (AAB) using the existing app 
 | `Assets/UI` | Imported interface assets |
 | `Packages` | Unity package dependencies |
 | `ProjectSettings` | Unity project settings |
-| `Tests/EndlessCity` | Generation, navigation, vehicle placement, roof surfaces, fire budgets and streaming checks |
-| `Tests/CombatAnimations` | Combat, visibility and version-migration checks |
-| `Tests/TrafficSetup` | Car and fire asset registration, roof baking and preservation of existing configuration |
+| `Tests/Economy` | Unlimited progression, prices, old saves, file persistence, economy migration and version checks |
+| `Tests/Shop` | Purchase delivery, receipt replay, save failures and billing adapter regression checks |
 
-The C# checks run with .NET 8. World and editor integration checks use API test doubles; they do not replace Play Mode, Android builds or device performance checks.
+The C# checks run with .NET 8. Editor and billing integration checks use API test doubles; they do not replace Play Mode, Android builds or device performance checks.
 
 ## Assets and credits
 

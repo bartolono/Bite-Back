@@ -480,9 +480,15 @@ namespace BiteBack.Prototype
         public void SelectWeapon(int index)
         {
             if (!initialized || State != PrototypeState.Menu || IsTransitioning || Ads.IsShowing || index < 0 || index >= 3) return;
-            if (Profile.Buy(index, settings.weapons[index].price))
+            if (Profile.Buy(index, WeaponUnlockPrice(index)))
             { SaveProfile(); Player.ResetPlayer(WeaponFor(index)); UI.RefreshMenu(); PositionCamera(true); }
             else UI.MenuMessage(BiteBackText.Get("Za malo dolarow. Zdobadz punkty w kolejnej rundzie."));
+        }
+        public int WeaponUnlockPrice(int index)
+        {
+            if (settings == null || settings.weapons == null || index < 0 || index >= settings.weapons.Length || settings.weapons[index] == null)
+                return int.MaxValue;
+            return BiteBackUpgradeEconomy.EffectiveUnlockPrice(index, settings.weapons[index].price);
         }
         public WeaponSpec WeaponAtLevel(int index, int level)
         {
@@ -506,14 +512,14 @@ namespace BiteBack.Prototype
                 { Player.ResetPlayer(WeaponFor(Profile.selected)); PositionCamera(true); }
                 UI.RefreshMenu();
                 UI.MenuMessage(BiteBackText.Get(settings.weapons[offer.WeaponIndex].title) + BiteBackText.Get(": ulepszenie ") +
-                    WeaponUpgrades.LevelOf(Profile, offer.WeaponIndex) + "/" + BiteBackWeaponUpgradeRules.MaxLevel +
+                    WeaponUpgrades.LevelOf(Profile, offer.WeaponIndex) +
                     BiteBackText.Get(" zapisane. Koszt: ") + offer.Cost + " $.", true);
                 return;
             }
             UI.RefreshMenu();
             UI.MenuMessage(result == BiteBackUpgradeState.NotEnoughMoney ? BiteBackText.Get("Za mało dolarów na to ulepszenie.") :
                 result == BiteBackUpgradeState.Locked ? BiteBackText.Get("Najpierw odblokuj tę broń.") :
-                result == BiteBackUpgradeState.Maximum ? BiteBackText.Get("Ta broń ma już wszystkie ulepszenia.") :
+                result == BiteBackUpgradeState.Maximum ? BiteBackText.Get("Nie można dalej zwiększyć poziomu tej broni.") :
                 BiteBackText.Get("Oferta została odświeżona. Sprawdź aktualną cenę i poziom broni."));
         }
         public void SaveProfile()

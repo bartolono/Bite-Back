@@ -94,9 +94,9 @@ namespace BiteBack.Prototype.Editor
                 new WeaponSpec { title = "Blaster", model = LoadModel("Assets/Models/Weapons/blaster-a.fbx"), damage = 28,
                     shotsPerSecond = 4, pellets = 1, spread = 1.5f, magazine = 12, reloadSeconds = 1.2f, price = 0 },
                 new WeaponSpec { title = "Strzelba", model = LoadModel("Assets/Models/Weapons/blaster-c.fbx"), damage = 16,
-                    shotsPerSecond = 1.3f, pellets = 7, spread = 12, magazine = 6, reloadSeconds = 1.8f, price = 5 },
+                    shotsPerSecond = 1.3f, pellets = 7, spread = 12, magazine = 6, reloadSeconds = 1.8f, price = BiteBackUpgradeEconomy.DefaultUnlockPrice(1) },
                 new WeaponSpec { title = "Automat", model = LoadModel("Assets/Models/Weapons/blaster-n.fbx"), damage = 19,
-                    shotsPerSecond = 9, pellets = 1, spread = 3.5f, magazine = 30, reloadSeconds = 1.6f, price = 15 }
+                    shotsPerSecond = 9, pellets = 1, spread = 3.5f, magazine = 30, reloadSeconds = 1.6f, price = BiteBackUpgradeEconomy.DefaultUnlockPrice(2) }
             };
             settings.characterAnimator = CreateAnimator();
             ConfigureRoads(settings);

@@ -51,7 +51,6 @@ namespace BiteBack.Prototype
     [Serializable]
     public sealed class LocalProfile
     {
-        public const int MaxWeaponUpgradeLevel = 5;
         public int version = 1;
         public int money;
         public int bestScore;
@@ -79,7 +78,7 @@ namespace BiteBack.Prototype
                 if (previous != null) Array.Copy(previous, weaponUpgradeLevels, Math.Min(previous.Length, 3));
             }
             for (int i = 0; i < weaponUpgradeLevels.Length; i++)
-                weaponUpgradeLevels[i] = unlocked[i] ? Math.Max(0, Math.Min(MaxWeaponUpgradeLevel, weaponUpgradeLevels[i])) : 0;
+                weaponUpgradeLevels[i] = unlocked[i] ? Math.Max(0, weaponUpgradeLevels[i]) : 0;
             if (selected < 0 || selected >= 3 || !unlocked[selected]) selected = 0;
             lastRunReward = Math.Max(0, lastRunReward);
             completedRuns = Math.Max(0, completedRuns);
