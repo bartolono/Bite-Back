@@ -45,7 +45,11 @@ namespace BiteBack.Prototype
             fire.Initialize(fireSettings);
             CreateMaterials();
             CreateTemplates();
-            Grid = new CityGrid(seed, buildingSizes, vehicleSizes);
+            var bridges = Resources.Load<BiteBackBridgeSettings>("BiteBackBridgeSettings");
+            Grid = new CityGrid(seed, buildingSizes, vehicleSizes, bridges == null ? CityCanalOptions.Default : bridges.Options);
+            var water = surfaceMaterials[BiteBackCanalMesh.WaterMaterial];
+            if (water.HasProperty("_FlowDirection"))
+                water.SetVector("_FlowDirection", Grid.Layout.Canals.AlongX ? new Vector4(1, 0, 0, 0) : new Vector4(0, 1, 0, 0));
             Navigation = new BiteBackNavigation(Grid);
             SyncChunks();
             // The first spawn and camera must see complete terrain immediately.
@@ -56,11 +60,19 @@ namespace BiteBack.Prototype
         {
             Color[] colors = { new Color(.23f, .27f, .31f), new Color(.78f, .83f, .83f),
                 new Color(.92f, .90f, .72f), new Color(.28f, .50f, .31f), new Color(.40f, .58f, .34f),
-                new Color(.70f, .65f, .52f), new Color(.14f, .36f, .20f), new Color(.38f, .25f, .16f) };
+                new Color(.70f, .65f, .52f), new Color(.14f, .36f, .20f), new Color(.38f, .25f, .16f),
+                new Color(.13f, .34f, .40f), new Color(.48f, .51f, .50f),
+                new Color(.67f, .70f, .68f) };
             surfaceMaterials = new Material[colors.Length];
             Material source = settings.pavementMaterial != null ? settings.pavementMaterial : settings.groundMaterial;
+            Material water = Resources.Load<Material>("BiteBackWater/Water");
             for (int i = 0; i < colors.Length; i++)
             {
+                if (i == BiteBackCanalMesh.WaterMaterial && water != null && water.shader != null && water.shader.isSupported)
+                {
+                    surfaceMaterials[i] = new Material(water) { name = "City animated water", enableInstancing = true };
+                    continue;
+                }
                 var material = new Material(source) { name = "City surface " + i, enableInstancing = true };
                 if (material.HasProperty("_BaseMap")) material.SetTexture("_BaseMap", null);
                 if (material.HasProperty("_MainTex")) material.SetTexture("_MainTex", null);
@@ -213,16 +225,19 @@ namespace BiteBack.Prototype
             root.transform.localPosition = new Vector3(data.Key.X * BiteBackCityLayout.ChunkSize, 0,
                 data.Key.Z * BiteBackCityLayout.ChunkSize);
             float size = BiteBackCityLayout.ChunkSize, middle = (size - CityGrid.CellSize) / 2;
-            BiteBackVisuals.Primitive("Ground", PrimitiveType.Cube, root.transform,
-                new Vector3(middle, -.5f, middle), new Vector3(size, 1, size),
-                settings.pavementMaterial != null ? settings.pavementMaterial : settings.groundMaterial, true);
+            if (data.Canal == null)
+                BiteBackVisuals.Primitive("Ground", PrimitiveType.Cube, root.transform,
+                    new Vector3(middle, -.5f, middle), new Vector3(size, 1, size),
+                    settings.pavementMaterial != null ? settings.pavementMaterial : settings.groundMaterial, true);
+            else AddCanalColliders(root.transform, data.Canal);
             var mesh = new BiteBackCityMesh(surfaceMaterials.Length);
             for (int z = 0; z < BiteBackCityLayout.RoadTiles; z++)
                 for (int x = 0; x < BiteBackCityLayout.RoadTiles; x++)
                 {
-                    int mask = Grid.Layout.RoadMask(data.Key.X * BiteBackCityLayout.RoadTiles + x,
-                        data.Key.Z * BiteBackCityLayout.RoadTiles + z);
-                    if (mask != 0) mesh.Road(x * 5 + 1.25f, z * 5 + 1.25f, mask, data.Residential && x != 0 && z != 0);
+                    int across = data.Canal == null || data.Canal.AlongX ? z : x;
+                    if (data.Canal != null && across >= 4 && across <= 7) continue;
+                    mesh.Road(x * 5 + 1.25f, z * 5 + 1.25f, Grid.Layout,
+                        data.Key.X * BiteBackCityLayout.RoadTiles + x, data.Key.Z * BiteBackCityLayout.RoadTiles + z);
                 }
             foreach (var plot in data.Plots)
             {
@@ -231,7 +246,7 @@ namespace BiteBack.Prototype
                 float width = plot.Width * CityGrid.CellSize - .3f, depth = plot.Depth * CityGrid.CellSize - .3f;
                 if (plot.Kind != CityPlotKind.Courtyard)
                     mesh.Rect(x, z, width, depth, .014f, plot.Kind == CityPlotKind.Park ? 3 : 4);
-                if (!data.Residential)
+                if (!data.Residential && data.Canal == null)
                 {
                     mesh.Rect(x, z, width, 2.4f, .020f, 5);
                     if (plot.Kind != CityPlotKind.GardenHouse) mesh.Rect(x, z, 2.4f, depth, .020f, 5);
@@ -255,14 +270,43 @@ namespace BiteBack.Prototype
                     }
                 }
             }
+            if (data.Canal != null) BiteBackCanalMesh.Draw(mesh, data.Canal);
             Mesh surface = mesh.Create();
-            var surfaceObject = new GameObject("Roads, gardens and paths", typeof(MeshFilter), typeof(MeshRenderer));
+            var surfaceObject = new GameObject("Roads, gardens, canals and paths", typeof(MeshFilter), typeof(MeshRenderer));
             surfaceObject.transform.SetParent(root.transform, false);
             surfaceObject.GetComponent<MeshFilter>().sharedMesh = surface;
             var renderer = surfaceObject.GetComponent<MeshRenderer>();
             renderer.sharedMaterials = surfaceMaterials;
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             return new ChunkView { Root = root, Data = data, Surface = surface };
+        }
+
+        void AddCanalColliders(Transform parent, CityCanal canal)
+        {
+            // Ground is split at the water, with a deck at street height. All
+            // solid walls use the same rectangles as navigation and rendering.
+            for (int bank = 0; bank < 2; bank++)
+            {
+                var rect = canal.Bank(bank);
+                BiteBackVisuals.Primitive("Canal bank", PrimitiveType.Cube, parent,
+                    new Vector3(rect.X - canal.Key.X * BiteBackCityLayout.ChunkSize, -.8f,
+                        rect.Z - canal.Key.Z * BiteBackCityLayout.ChunkSize), new Vector3(rect.Width, 1.6f, rect.Depth),
+                    settings.pavementMaterial != null ? settings.pavementMaterial : settings.groundMaterial, true);
+            }
+            AddCanalCollider(parent, canal, canal.Deck, -.55f, .55f, "Bridge deck");
+            foreach (var barrier in canal.Barriers)
+                AddCanalCollider(parent, canal, barrier.Footprint, barrier.Bottom, barrier.Height, "Canal parapet");
+        }
+
+        static void AddCanalCollider(Transform parent, CityCanal canal, BiteBackNavRect rect, float bottom, float height, string name)
+        {
+            var root = new GameObject(name);
+            root.transform.SetParent(parent, false);
+            root.transform.localPosition = new Vector3(rect.X - canal.Key.X * BiteBackCityLayout.ChunkSize, 0,
+                rect.Z - canal.Key.Z * BiteBackCityLayout.ChunkSize);
+            var box = root.AddComponent<BoxCollider>();
+            box.center = Vector3.up * (bottom + height / 2);
+            box.size = new Vector3(rect.Width, height, rect.Depth);
         }
 
         void AddFence(ChunkView view, CityFence fence)

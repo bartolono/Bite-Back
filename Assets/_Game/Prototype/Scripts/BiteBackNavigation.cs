@@ -81,6 +81,15 @@ namespace BiteBack.Prototype
                     if (!grid.IsOpen(nx, nz)) continue;
                     var center = new BiteBackNavPoint(Center(nx), Center(nz));
                     float distance = (center - point).LengthSquared;
+                    // Inside a partially obstructed cell, rejoin the remaining
+                    // route instead of repeatedly returning to the nearest centre
+                    // behind an angled obstacle. The distance field is set first.
+                    if (clearSegment)
+                    {
+                        int remaining = grid.Distance[grid.Index(nx, nz)];
+                        if (remaining < 0) continue;
+                        distance = (float)Math.Sqrt(distance) + remaining * CityGrid.CellSize;
+                    }
                     if (distance >= best || (clearSegment && !ClearPath(point, center))) continue;
                     best = distance; x = nx; z = nz;
                 }
@@ -121,13 +130,13 @@ namespace BiteBack.Prototype
             }
             int x = Cell(from.X), z = Cell(from.Z), gx, gz;
             if (!TryOpenCell(target, false, out gx, out gz)) return false;
+            grid.RebuildDistances(gx, gz);
             if (!grid.IsOpen(x, z))
             {
                 if (!TryOpenCell(from, true, out x, out z)) return false;
                 waypoint = new BiteBackNavPoint(Center(x), Center(z));
                 return true;
             }
-            grid.RebuildDistances(gx, gz);
             if (grid.Distance[grid.Index(x, z)] < 0) return false;
             var center = new BiteBackNavPoint(Center(x), Center(z));
             if (recenter && (center - from).LengthSquared > .04f && ClearPath(from, center))

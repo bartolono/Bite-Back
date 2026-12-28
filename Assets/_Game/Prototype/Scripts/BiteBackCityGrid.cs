@@ -27,9 +27,9 @@ namespace BiteBack.Prototype
         public IEnumerable<CityChunk> Chunks { get { return chunks.Values; } }
         int goalX = int.MinValue, goalZ = int.MinValue;
 
-        public CityGrid(int seed, CityBuildingSize[] sizes = null, CityVehicleSize[] cars = null)
+        public CityGrid(int seed, CityBuildingSize[] sizes = null, CityVehicleSize[] cars = null, CityCanalOptions? canals = null)
         {
-            Layout = new BiteBackCityLayout(seed, sizes, cars);
+            Layout = new BiteBackCityLayout(seed, sizes, cars, canals);
             CenterAt(0, 0);
             RebuildDistances(0, 0);
         }
@@ -55,6 +55,11 @@ namespace BiteBack.Prototype
             CollisionRects.Clear();
             foreach (var chunk in chunks.Values)
             {
+                if (chunk.Canal != null)
+                {
+                    foreach (var water in chunk.Canal.Water) AddObstacle(water);
+                    foreach (var barrier in chunk.Canal.Barriers) AddObstacle(barrier.Footprint);
+                }
                 foreach (var plot in chunk.Plots)
                 {
                     // Closed yards must not contain unreachable spawns or shortcuts.

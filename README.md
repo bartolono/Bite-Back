@@ -8,7 +8,7 @@ This is my Unity game project created as part of my studies at WSB Merito Univer
 
 **Bite Back** is a low-poly, isometric zombie survival shooter for Android. Explore a procedurally generated city, survive increasingly difficult hordes and earn money to unlock and upgrade weapons.
 
-The project is still in development. The latest gameplay update is **0.7.6**.
+The project is still in development. The latest gameplay update is **0.7.9**.
 
 ## List of contents
 
@@ -22,6 +22,8 @@ The project is still in development. The latest gameplay update is **0.7.6**.
 
 - Endless, procedurally generated city with streamed districts, residential streets, parks and gardens.
 - Narrow streets, bends, dead ends and fenced properties with one, two or three accessible entrances.
+- Canals with animated water, concrete bridges, bank-side roads and parks. Some bridges have angled wrecks while retaining a continuous passage.
+- Chamfered sidewalk corners and gradual transitions between main streets, residential lanes and bridge approaches.
 - Denser parking on main and residential streets, with up to nine parked cars per district.
 - Angled wreck barricades at closed ends and on selected through streets. Through-street blockades have approaches from both sides and an alternative route around them.
 - Charred vehicles, flames and smoke on wrecks and selected building roofs. Fire is decorative and does not deal damage.
@@ -39,7 +41,7 @@ The project is still in development. The latest gameplay update is **0.7.6**.
 - English and Polish support, with automatic Polish selection on Polish-language devices and manual language selection in settings.
 - Local progression, sound effects, settings and a credits screen.
 
-Further balancing, mobile optimization, bridges and additional environmental variety are planned. The project is intended for university assessment and is available to invited testers through Google Play closed testing.
+Further balancing, mobile optimization, animation and interface polish are planned. The project is intended for university assessment and is available to invited testers through Google Play closed testing.
 
 ## Controls
 
@@ -91,7 +93,21 @@ After the final difficulty stage (10 minutes by default, with the existing bound
 
 From minutes 2 to 8, the chance of favoring an arrival ahead of the player's actual movement rises from 0% to 60%. Candidates still require a reachable free location 16–35 units away and outside the camera view. The search has eight bounded attempts and retains a safe fallback when no preferred candidate is available. While this pressure is active, offscreen living zombies more than 40 units behind a moving player can return to the existing pool without awarding kills or loot. Normal distant cleanup remains in place. Standing still or aiming a gun backwards does not create a false movement direction.
 
-For Google Play closed tests, build a signed Android App Bundle (AAB) using the existing app identifier and upload key. Every uploaded build needs a higher Android Bundle Version Code. The **0.7.6** editor migration upgrades earlier numeric versions once and preserves later or custom version strings. Real purchases and ads require their respective local/store configuration and device testing.
+Bridge configuration is created automatically after importing **0.7.7**. **Bite Back > 27 Configure Bridges** opens `Assets/_Game/Prototype/Resources/BiteBackBridgeSettings.asset`. Canals can be disabled, spaced every 4–10 districts (five, or 300 metres, by default), and configured to have wrecks on 0–100% of bridges (55% by default). Changes apply on the next run; importing again preserves edited settings. Without configured cars, bridges remain available with empty decks.
+
+A run's seed determines whether its parallel canals run east–west or north–south. Version **0.7.8** places the first canal in the starting district. The player starts on dry land, with a fully streamed bridge about 36 metres away; distant districts retain their seed-based crossing positions. The previous placement could be missed indefinitely while travelling parallel to the canals. Each 60-metre canal segment has one crossing in one of three positions, connected to roads along both banks. A 15-metre waterway sits below street level, while the 10-metre bridge deck stays level with the roads. Continuous concrete parapets prevent entry into water. The layout, visible barriers, colliders and zombie navigation share the same dimensions, including at negative-coordinate chunk seams.
+
+In Unity Play Mode, **Bite Back > 29 Locate Nearest Bridge** frames the nearest loaded bridge in the **Scene** view and logs its world coordinates. It leaves the player in place and reports missing, disabled or unfinished generation instead of displaying a fabricated preview. **27 Configure Bridges** reports whether bridge generation is enabled.
+
+Barricaded bridges have one or two stationary cars angled 20–26 degrees, placed on the same side with a continuous opposite lane and a 1.5-metre shoulder by the parapet. One wreck can use the existing decorative fire system. Water and bridge surfaces join the district's existing mesh; no reflection cameras, dynamic water simulation or additional per-frame updates are introduced. The nine-district streaming window is unchanged. Zombie routing also avoids repeatedly selecting a point behind an angled obstacle when the actor occupies the free part of an obstructed navigation cell.
+
+Version **0.7.9** replaces square curb protrusions with chamfered corners and uses matching asphalt widths on both sides of each road-tile boundary. Main and residential streets meet gradually, including across negative-coordinate district seams. Each bridge approach tapers from the street width to the wider deck over two metres. These are surface changes; bridge colliders, navigation and wreck clearances retain their existing dimensions.
+
+Canal water uses a shared opaque URP shader with gently moving ripple bands. The pattern uses world coordinates and a common time source, so adjoining or reloaded canal segments do not restart their own animation. Flow follows the canal axis. Water remains below street level and is not walkable. The shader requires no textures, reflection cameras, transparent sorting or CPU animation loop. Missing or unsupported water materials retain the existing static-color fallback.
+
+**Bite Back > 31 Configure Water** opens `Assets/_Game/Prototype/Resources/BiteBackWater/Water.mat`. Adjust **Flow speed** (default 0.65; zero stops the motion), **Ripple density** (0.75), **Ripple strength** (0.55), **Water color** and **Ripple color**, then start a new run. The world clones this material once, shares it among districts and releases the clone on teardown. The asset references its shader directly so the Android build includes it. Device frame rate and shader compilation still need verification in Unity/Android.
+
+For Google Play closed tests, build a signed Android App Bundle (AAB) using the existing app identifier and upload key. Every uploaded build needs a higher Android Bundle Version Code. The **0.7.9** editor migration (**Bite Back > 32 Set Game Version 0.7.9**) upgrades earlier numeric versions once and preserves later or custom version strings. Real purchases and ads require their respective local/store configuration and device testing.
 
 ## Repository structure
 
@@ -105,6 +121,7 @@ For Google Play closed tests, build a signed Android App Bundle (AAB) using the 
 | `Tests/Economy` | Unlimited progression, prices, old saves, file persistence, economy migration and version checks |
 | `Tests/Shop` | Purchase delivery, receipt replay, save failures and billing adapter regression checks |
 | `Tests/Balance` | Long-run progression, pool budgets, directional arrivals, migration and version checks |
+| `Tests/Bridges` | Canal continuity, two-way pursuit, wreck clearances, existing-city navigation, mesh/collider alignment, streaming, sidewalk geometry, water material lifecycle and editor setup checks |
 
 The C# checks run with .NET 8. Editor and billing integration checks use API test doubles; they do not replace Play Mode, Android builds or device performance checks.
 

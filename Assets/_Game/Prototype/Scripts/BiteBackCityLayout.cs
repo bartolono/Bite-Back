@@ -55,6 +55,7 @@ namespace BiteBack.Prototype
     {
         public CityChunkKey Key;
         public bool Residential;
+        public CityCanal Canal;
         public readonly List<CityPlot> Plots = new List<CityPlot>(4);
         public readonly List<CityFence> Fences = new List<CityFence>(3);
         public readonly List<CityVehicle> Vehicles = new List<CityVehicle>(11);
@@ -88,10 +89,12 @@ namespace BiteBack.Prototype
         readonly int seed;
         readonly CityBuildingSize[] buildingSizes;
         readonly CityVehicleSize[] vehicleSizes;
-        public BiteBackCityLayout(int seed, CityBuildingSize[] sizes = null, CityVehicleSize[] cars = null)
+        public BiteBackCanalLayout Canals { get; private set; }
+        public BiteBackCityLayout(int seed, CityBuildingSize[] sizes = null, CityVehicleSize[] cars = null, CityCanalOptions? canals = null)
         {
             this.seed = seed; buildingSizes = sizes == null ? null : (CityBuildingSize[])sizes.Clone();
             vehicleSizes = cars == null ? null : (CityVehicleSize[])cars.Clone();
+            Canals = new BiteBackCanalLayout(this, canals ?? CityCanalOptions.Default);
         }
 
         public static int FloorDiv(int value, int divisor)
@@ -116,13 +119,14 @@ namespace BiteBack.Prototype
         public bool IsRoad(int tileX, int tileZ)
         {
             int x = Mod(tileX, RoadTiles), z = Mod(tileZ, RoadTiles);
+            var key = new CityChunkKey(FloorDiv(tileX, RoadTiles), FloorDiv(tileZ, RoadTiles));
+            if (Canals.Contains(key)) return Canals.IsRoad(key, x, z);
             // Continuous backbone on shared boundaries, even across negative coordinates.
             if (x == 0 || z == 0) return true;
-            var key = new CityChunkKey(FloorDiv(tileX, RoadTiles), FloorDiv(tileZ, RoadTiles));
             return IsResidential(key) ? BiteBackResidentialLayout.IsRoad(x, z, NeighborhoodRotation(key), NeighborhoodVariant(key)) : x == 6 || z == 6;
         }
 
-        public bool IsResidential(CityChunkKey key) { return Hash(key.X, key.Z, 157) % 3 != 0; }
+        public bool IsResidential(CityChunkKey key) { return !Canals.Contains(key) && Hash(key.X, key.Z, 157) % 3 != 0; }
         public int NeighborhoodRotation(CityChunkKey key) { return (int)((Hash(key.X, key.Z, 163) >> 21) & 3); }
         public int NeighborhoodVariant(CityChunkKey key) { return (int)((Hash(key.X, key.Z, 167) >> 9) & 3); }
 
@@ -137,6 +141,7 @@ namespace BiteBack.Prototype
 
         public CityChunk Generate(CityChunkKey key)
         {
+            if (Canals.Contains(key)) return Canals.Generate(key, vehicleSizes);
             if (IsResidential(key))
             {
                 var residential = BiteBackResidentialLayout.Generate(this, key, buildingSizes);
