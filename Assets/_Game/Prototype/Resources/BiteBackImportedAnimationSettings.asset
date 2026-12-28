@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8b3ee93ba03548529f14b6be7ea57402, type: 3}
+  m_Name: BiteBackImportedAnimationSettings
+  m_EditorClassIdentifier: Assembly-CSharp::BiteBack.Prototype.BiteBackImportedAnimationSettings
+  playerReload: 1
+  zombieAttack: 0
+  zombieContactTime: 0.275
+  zombieWalkReferenceSpeed: 1
+  walkingSetupVersion: 1
+  sourceController: {fileID: 9100000, guid: eae8dd8c682f3f548886737e9c1ad3da, type: 2}
+  playerController: {fileID: 9100000, guid: 1229f07cc8d636a4f912499b62675c18, type: 2}
+  zombieController: {fileID: 9100000, guid: eba5b170f2ca0644e9197274faa2e3af, type: 2}

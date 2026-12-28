@@ -8,7 +8,7 @@ This is my Unity game project created as part of my studies at WSB Merito Univer
 
 **Bite Back** is a low-poly, isometric zombie survival shooter for Android. Explore a procedurally generated city, survive increasingly difficult hordes and earn money to unlock and upgrade weapons.
 
-The project is still in development. The latest gameplay update is **0.7.9**.
+The project is still in development. The latest update is **0.8.2**.
 
 ## List of contents
 
@@ -30,6 +30,7 @@ The project is still in development. The latest gameplay update is **0.7.9**.
 - Zombies navigate around vehicles, take detours around barricades and use garden entrances.
 - Buildings keep consistent proportions; player and zombie silhouettes remain visible behind walls.
 - Manual aiming or automatic firing, selected before each run.
+- Imported zombie walking and weapon reload animations. Zombies use the original procedural attack by default; the imported attack remains an optional comparison.
 - Growing hordes with regular zombies, sprinters and brutes.
 - Increasing pressure in long runs, with offscreen arrivals that gradually favor the direction of travel.
 - Blaster, shotgun and rifle, with permanent upgrades that continue beyond level five. Costs rise and later stat gains gradually diminish.
@@ -107,7 +108,15 @@ Canal water uses a shared opaque URP shader with gently moving ripple bands. The
 
 **Bite Back > 31 Configure Water** opens `Assets/_Game/Prototype/Resources/BiteBackWater/Water.mat`. Adjust **Flow speed** (default 0.65; zero stops the motion), **Ripple density** (0.75), **Ripple strength** (0.55), **Water color** and **Ripple color**, then start a new run. The world clones this material once, shares it among districts and releases the clone on teardown. The asset references its shader directly so the Android build includes it. Device frame rate and shader compilation still need verification in Unity/Android.
 
-For Google Play closed tests, build a signed Android App Bundle (AAB) using the existing app identifier and upload key. Every uploaded build needs a higher Android Bundle Version Code. The **0.7.9** editor migration (**Bite Back > 32 Set Game Version 0.7.9**) upgrades earlier numeric versions once and preserves later or custom version strings. Real purchases and ads require their respective local/store configuration and device testing.
+For Google Play closed tests, build a signed Android App Bundle (AAB) using the existing app identifier and upload key. Every uploaded build needs a higher Android Bundle Version Code. The **0.8.2** editor migration (**Bite Back > 36 Set Game Version 0.8.2**) upgrades earlier numeric versions once and preserves later or custom version strings. Real purchases and ads require their respective local/store configuration and device testing.
+
+Version **0.8.1** uses the in-place `Zombie@Walk01` clip for zombie movement and restores the original procedural attack by default. Only the zombie moving state is replaced: the standing pose, player locomotion and gameplay movement remain unchanged. Playback follows actual horizontal movement, with a 0.5–3x visual cap and compensation for the existing runner/brute Animator speed. **Zombie Walk Reference Speed** adjusts step cadence without altering pursuit speed. Re-run **33 Configure Imported Animations** after applying the update, then restart Play Mode. The first 0.8.1 setup disables the imported attack while preserving the player reload preference; later setup runs preserve edited choices.
+
+Version **0.8.0** can use locally imported **Human Soldier Animations FREE** and **Zombie Monster Animations FREE** by Kevin Iglesias. Import the original packages, including their model/avatar dependencies, and run **Bite Back > 33 Configure Imported Animations** outside Play Mode. Start a new run afterward. The command creates local copies of the character controller and selected clips; it preserves the original locomotion controller and imported assets. Repeat it after repairing the character rig or changing the base controller.
+
+The selected settings asset has independent **Player Reload** and **Zombie Attack** switches. Disable either to compare with the existing procedural pose. Pistol, shotgun and rifle use different reload clips. Movement remains on the base animation layer, and the gun follows the animated right hand during reload. The clip follows the weapon's actual reload timer, including upgrades. A configurable **Zombie Contact Time** marker maps the visible swing to the existing damage moment; changing it does not change hit timing, range or damage. Pause, death, end of run and pooled reuse retain their existing gameplay behavior.
+
+The packages and generated animation assets are excluded from Git. A fresh clone runs with procedural animations until they are imported and configured locally. This integration is a visual trial: .NET checks cover timing and adapter behavior, but Humanoid retargeting and blending must still be checked in Unity and on Android. See [the installation and comparison guide](Delivery/ImportedAnimations/INSTALL_PL.md).
 
 ## Repository structure
 
@@ -122,10 +131,13 @@ For Google Play closed tests, build a signed Android App Bundle (AAB) using the 
 | `Tests/Shop` | Purchase delivery, receipt replay, save failures and billing adapter regression checks |
 | `Tests/Balance` | Long-run progression, pool budgets, directional arrivals, migration and version checks |
 | `Tests/Bridges` | Canal continuity, two-way pursuit, wreck clearances, existing-city navigation, mesh/collider alignment, streaming, sidewalk geometry, water material lifecycle and editor setup checks |
+| `Tests/ImportedAnimations` | Reload and attack timing, cancellation, pause, pooled reuse, weapon attachment, procedural fallback, editor setup and version checks |
 
 The C# checks run with .NET 8. Editor and billing integration checks use API test doubles; they do not replace Play Mode, Android builds or device performance checks.
 
 ## Assets and credits
+
+Version **0.8.2** expands the in-game credits with Kevin Iglesias, the names of the two animation packs and a link to the creator’s website. The new heading and button are localized in Polish and English. Existing author, repository, university and Kenney credits remain available.
 
 Game assets by [Kenney](https://kenney.nl/assets):
 
@@ -140,5 +152,7 @@ Game assets by [Kenney](https://kenney.nl/assets):
 - [Fantasy UI Borders](https://kenney.nl/assets/fantasy-ui-borders)
 
 The listed Kenney asset packs use the CC0 license. The WSB Merito logo comes from the university's [official press centre](https://centrumprasowe.merito.pl/presskits/logo).
+
+Optional animations by **Kevin Iglesias**: [Human Soldier Animations FREE](https://kevdev.itch.io/human-soldier-animations-free) and [Zombie Monster Animations FREE](https://assetstore.unity.com/packages/3d/characters/humanoids/fantasy/zombie-monster-animations-free-259680). Obtain and import these packages separately under their applicable license. The repository and update ZIP contain integration code, not the author's animation source files. See the [publisher's license information](https://www.keviniglesias.com/#license).
 
 **Author:** [Bartosz Gmurkowski](https://github.com/bartolono)

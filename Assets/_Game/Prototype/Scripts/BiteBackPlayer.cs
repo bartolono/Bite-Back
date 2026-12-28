@@ -10,12 +10,13 @@ namespace BiteBack.Prototype
         CharacterController motor;
         Animator animator;
         BiteBackHumanoidPose handPose;
+        BiteBackImportedAnimation importedAnimation;
         BiteBackWeaponGrip weaponGrip;
         BiteBackHitFlash hitFlash;
         Transform holder;
         GameObject gun;
         WeaponSpec weapon;
-        float nextShot, reloadLeft, invulnerableUntil, boostUntil;
+        float nextShot, reloadLeft, reloadDuration, invulnerableUntil, boostUntil;
         float recoil;
         static readonly Vector3 HolderPosition = new Vector3(.10f, .79f, .22f);
         int ammo;
@@ -35,6 +36,7 @@ namespace BiteBack.Prototype
             motor.stepOffset = .2f; motor.skinWidth = .035f;
             animator = BiteBackVisuals.Character(transform, game.settings, game.settings.playerMaterial);
             handPose = BiteBackHumanoidPose.Attach(animator, transform);
+            importedAnimation = BiteBackImportedAnimation.Attach(animator, handPose, true);
             hitFlash = gameObject.AddComponent<BiteBackHitFlash>();
             hitFlash.Initialize(transform, game.Feedback.HitFlashMaterial);
             // Capture the body after the hit-flash cache, before adding the replaceable weapon.
@@ -108,9 +110,11 @@ namespace BiteBack.Prototype
                 reloadLeft -= Time.deltaTime;
                 if (reloadLeft <= 0)
                 {
+                    if (importedAnimation != null) importedAnimation.Stop();
                     ammo = weapon.magazine;
                     game.Feedback.ReloadCompleted();
                 }
+                else if (importedAnimation != null) importedAnimation.SampleReload(reloadLeft, reloadDuration);
             }
             if (firing && reloadLeft <= 0 && Time.time >= nextShot) Shoot();
         }
@@ -164,6 +168,8 @@ namespace BiteBack.Prototype
         {
             if (!game.IsPlaying || reloadLeft > 0 || ammo >= weapon.magazine) return;
             reloadLeft = weapon.reloadSeconds;
+            reloadDuration = reloadLeft;
+            if (importedAnimation != null) importedAnimation.BeginReload(weapon, holder);
             game.Feedback.ReloadStarted();
         }
         void ApplyRecoil()
@@ -173,6 +179,7 @@ namespace BiteBack.Prototype
         }
         public void ResetCombatFeedback()
         {
+            if (importedAnimation != null) importedAnimation.Stop();
             recoil = 0;
             if (holder != null) ApplyRecoil();
             if (hitFlash != null) hitFlash.Restore();

@@ -58,6 +58,19 @@ namespace BiteBack.Prototype
             };
         }
 
+        public BiteBackClipSample ImportedPose(double now, float contactTime)
+        {
+            if (!IsActive || !Finite(now) || now < startedAt || now >= finishAt)
+                return default(BiteBackClipSample);
+            if (!Finite(contactTime)) contactTime = .5f;
+            contactTime = (float)Math.Max(.05, Math.Min(.95, contactTime));
+            double time = now <= impactAt
+                ? contactTime * (now - startedAt) / (impactAt - startedAt)
+                : contactTime + (1 - contactTime) * (now - impactAt) / (finishAt - impactAt);
+            return new BiteBackClipSample { Time = BiteBackAnimationTiming.Clamp(time),
+                Weight = BiteBackAnimationTiming.Envelope((now - startedAt) / (finishAt - startedAt)) };
+        }
+
         public void Reset() { this = default(BiteBackMeleeAttack); }
         internal static float Smooth(double t)
         {

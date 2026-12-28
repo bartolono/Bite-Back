@@ -39,6 +39,8 @@ namespace BiteBack.Prototype
             { "PROJEKT STUDENCKI", "STUDENT PROJECT" },
             { "MODELE I GRAFIKA • KENNEY", "MODELS & ART • KENNEY" },
             { "ASSETY KENNEY", "KENNEY ASSETS" },
+            { "ANIMACJE • KEVIN IGLESIAS", "ANIMATIONS • KEVIN IGLESIAS" },
+            { "ANIMACJE KEVINA IGLESIAS", "KEVIN IGLESIAS ANIMATIONS" },
             { "POWRÓT", "BACK" },
             { "Strzelba", "Shotgun" },
             { "Automat", "Rifle" },

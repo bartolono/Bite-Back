@@ -49,6 +49,7 @@ namespace BiteBack.Prototype
         static readonly Color Danger = new Color(.69f, .22f, .22f, 1);
         const string CreditsRepositoryUrl = "https://github.com/bartolono/Bite-Back";
         const string CreditsKenneyUrl = "https://kenney.nl/assets";
+        const string CreditsAnimationsUrl = "https://www.keviniglesias.com/";
 
         public void Initialize(BiteBackGame owner)
         {
@@ -190,13 +191,18 @@ namespace BiteBack.Prototype
             var projectLabel = TextAt(card, "PROJEKT STUDENCKI", 700, 380, 425, 38, 21, Muted);
             projectLabel.alignment = TextAnchor.MiddleCenter;
 
-            TextAt(card, "MODELE I GRAFIKA • KENNEY", 55, 508, 1070, 38, 24, Accent, FontStyle.Bold);
+            TextAt(card, "MODELE I GRAFIKA • KENNEY", 55, 454, 520, 38, 24, Accent, FontStyle.Bold);
             TextAt(card, "Animated Characters Survivors • Blaster Kit\n" +
                 "City Kit: Suburban, Commercial, Industrial, Roads\n" +
-                "Car Kit • Mobile Controls • Fantasy UI Borders", 55, 558, 700, 85, 21, Color.white);
+                "Car Kit • Mobile Controls • Fantasy UI Borders", 55, 508, 520, 85, 20, Color.white);
+            TextAt(card, "ANIMACJE • KEVIN IGLESIAS", 635, 454, 490, 38, 24, Accent, FontStyle.Bold);
+            TextAt(card, "Human Soldier Animations FREE\nZombie Monster Animations FREE",
+                635, 508, 490, 85, 21, Color.white);
             ButtonAt("POWRÓT", card, 55, 680, 270, 60, ShowMenu, Surface, BiteBackUISound.Back);
-            ButtonAt("ASSETY KENNEY", card, 805, 570, 320, 60,
+            ButtonAt("ASSETY KENNEY", card, 55, 606, 320, 60,
                 () => Application.OpenURL(CreditsKenneyUrl), Accent);
+            ButtonAt("ANIMACJE KEVINA IGLESIAS", card, 635, 606, 490, 60,
+                () => Application.OpenURL(CreditsAnimationsUrl), Accent);
         }
 
         void BuildArmory()

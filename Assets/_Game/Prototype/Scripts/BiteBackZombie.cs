@@ -8,6 +8,7 @@ namespace BiteBack.Prototype
         CharacterController motor;
         Animator animator;
         BiteBackHumanoidPose handPose;
+        BiteBackImportedAnimation importedAnimation;
         BiteBackMeleeAttack melee;
         BiteBackHitFlash hitFlash;
         Transform visualRoot;
@@ -43,6 +44,7 @@ namespace BiteBack.Prototype
             animator = BiteBackVisuals.Character(visualRoot, game.settings, game.settings.zombieMaterial);
             canAnimate = animator != null && animator.enabled && animator.runtimeAnimatorController != null;
             handPose = BiteBackHumanoidPose.Attach(animator, visualRoot);
+            importedAnimation = BiteBackImportedAnimation.Attach(animator, handPose, false);
             hitFlash = gameObject.AddComponent<BiteBackHitFlash>();
             hitFlash.Initialize(visualRoot, game.Feedback.HitFlashMaterial);
             // Cache damage-flash renderers first so they never recolor the red silhouette.
@@ -108,8 +110,10 @@ namespace BiteBack.Prototype
                 Face(delta, dt);
                 bool impact = melee.Tick(Time.timeAsDouble);
                 var pose = melee.Pose(Time.timeAsDouble);
+                if (importedAnimation != null) importedAnimation.SampleAttack(melee, Time.timeAsDouble);
                 if (handPose != null) handPose.SetMelee(pose);
-                visualRoot.localRotation = Quaternion.Euler(pose.Lean, 0, 0);
+                float proceduralWeight = importedAnimation != null ? 1 - importedAnimation.Weight : 1;
+                visualRoot.localRotation = Quaternion.Euler(pose.Lean * proceduralWeight, 0, 0);
                 progressAnchor = position; progressCheckAt = Time.time + .8f;
                 Animate(0);
                 // A windup does not guarantee a hit: the player can leave range
@@ -121,7 +125,8 @@ namespace BiteBack.Prototype
             if (delta.sqrMagnitude < AttackRange * AttackRange && CanHitPlayer(position, player))
             {
                 Face(delta, dt);
-                melee.TryStart(Time.timeAsDouble, attackInterval, animationSpeed);
+                if (melee.TryStart(Time.timeAsDouble, attackInterval, animationSpeed) && importedAnimation != null)
+                    importedAnimation.BeginAttack();
                 progressAnchor = position; progressCheckAt = Time.time + .8f;
                 Animate(0);
                 return;
@@ -150,7 +155,8 @@ namespace BiteBack.Prototype
             motor.Move(new Vector3(step.X, -10 * dt, step.Z));
             Vector3 actual = transform.position - position; actual.y = 0;
             Face(actual, dt);
-            Animate(Mathf.Clamp01(actual.magnitude / Mathf.Max(.001f, movementSpeed * dt)));
+            Animate(Mathf.Clamp01(actual.magnitude / Mathf.Max(.001f, movementSpeed * dt)),
+                actual.magnitude / Mathf.Max(.001f, Time.deltaTime));
             if (Time.time >= progressCheckAt)
             {
                 Vector3 progress = transform.position - progressAnchor; progress.y = 0;
@@ -175,8 +181,11 @@ namespace BiteBack.Prototype
             if (direction.sqrMagnitude > .00001f)
                 transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(direction), 540 * dt);
         }
-        void Animate(float value)
-        { if (animator != null && animator.runtimeAnimatorController != null) animator.SetFloat("Speed", value); }
+        void Animate(float value, float metresPerSecond = 0)
+        {
+            if (animator != null && animator.runtimeAnimatorController != null) animator.SetFloat("Speed", value);
+            if (importedAnimation != null) importedAnimation.SetZombieMovement(metresPerSecond);
+        }
         public void Damage(float amount)
         {
             if (dead || !game.IsPlaying || amount <= 0 || float.IsNaN(amount) || float.IsInfinity(amount)) return;
@@ -192,6 +201,7 @@ namespace BiteBack.Prototype
             DefeatedAt = Time.time;
             deathElapsed = 0;
             deathStartRotation = visualRoot.localRotation;
+            if (importedAnimation != null) importedAnimation.Stop();
             melee.Reset();
             if (handPose != null) handPose.ResetMelee();
             hitFlash.Restore();
@@ -218,6 +228,7 @@ namespace BiteBack.Prototype
         }
         public void ResetCombatFeedback()
         {
+            if (importedAnimation != null) importedAnimation.Stop();
             if (hitFlash != null) hitFlash.Restore();
             melee.Reset();
             if (handPose != null) handPose.ResetMelee();

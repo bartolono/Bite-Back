@@ -11,6 +11,7 @@ namespace BiteBack.Prototype
         BiteBackWeaponGrip grip;
         BiteBackMeleePose melee;
         bool holding;
+        float importedWeight;
         Finger[] fingers;
 
         struct Finger
@@ -59,17 +60,21 @@ namespace BiteBack.Prototype
         void LateUpdate()
         {
             if (!holding || weapon == null || animator == null || !animator.enabled) return;
-            // Close the model's articulated index/finger group around the grip.
-            // Always start from the cached local pose, including when time is paused.
+            if (importedWeight >= 1 || (importedWeight > 0 && Time.deltaTime <= 0)) return;
+            // Let the reload clip open the fingers. Outside that clip retain the
+            // original grip; never accumulate another bend on an already bent joint.
             foreach (var finger in fingers)
                 if (finger.Joint != null)
-                    finger.Joint.localRotation = finger.Rest * Quaternion.AngleAxis(finger.Degrees, finger.BendAxis);
+                    finger.Joint.localRotation = Quaternion.Slerp(
+                        finger.Rest * Quaternion.AngleAxis(finger.Degrees, finger.BendAxis),
+                        finger.Joint.localRotation, importedWeight);
         }
 
         public void HoldWeapon(Transform target, BiteBackWeaponGrip weaponGrip)
         { weapon = target; grip = weaponGrip; holding = target != null; }
         public void SetMelee(BiteBackMeleePose pose) { melee = pose; }
         public void ResetMelee() { melee = default(BiteBackMeleePose); }
+        public void SetImportedWeight(float weight) { importedWeight = Mathf.Clamp01(weight); }
 
         void OnAnimatorIK(int layerIndex)
         {
@@ -112,6 +117,7 @@ namespace BiteBack.Prototype
         void Hand(AvatarIKGoal goal, AvatarIKHint hint, float weight,
             Vector3 position, Quaternion rotation, Vector3 elbow)
         {
+            weight *= 1 - importedWeight;
             animator.SetIKPositionWeight(goal, weight);
             animator.SetIKRotationWeight(goal, weight);
             animator.SetIKHintPositionWeight(hint, weight * .7f);
