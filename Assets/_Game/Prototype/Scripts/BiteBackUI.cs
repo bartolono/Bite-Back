@@ -92,67 +92,31 @@ namespace BiteBack.Prototype
             ApplySafeArea();
         }
 
-        void BuildHud()
-        {
-            hud = Full("HUD", safe).gameObject;
-            var bar = Box("Top Bar", hud.transform, new Vector2(.5f, 1), Vector2.zero, Vector2.zero, new Color(.03f, .05f, .08f, .8f));
-            bar.rectTransform.anchorMin = new Vector2(0, 1); bar.rectTransform.anchorMax = Vector2.one;
-            bar.rectTransform.pivot = new Vector2(.5f, 1); bar.rectTransform.sizeDelta = new Vector2(0, 140);
-            bar.raycastTarget = false;
-            hudBackground = bar.rectTransform;
-            stats = Label("Stats", hud.transform, new Vector2(0, 1), new Vector2(25, -32), new Vector2(1150, 42), 26, TextAnchor.MiddleLeft);
-            StretchHudText(stats, -32);
-            ammo = Label("Ammo", hud.transform, new Vector2(0, 1), new Vector2(25, -77), new Vector2(1150, 35), 22, TextAnchor.MiddleLeft);
-            StretchHudText(ammo, -77);
-            pacingStatus = Label("Run phase", hud.transform, new Vector2(0, 1), new Vector2(25, -119), new Vector2(1150, 32), 20, TextAnchor.MiddleLeft);
-            StretchHudText(pacingStatus, -119);
-            Button("PAUZA", hud.transform, new Vector2(1, 1), new Vector2(-90, -50), new Vector2(130, 62), game.PauseRun);
-            MoveStick = Stick("RUCH", hud.transform, new Vector2(0, 0), new Vector2(155, 235),
-                UnityEngine.Device.Application.isMobilePlatform);
-            AimStick = Stick("CEL I OGIEŃ", hud.transform, new Vector2(1, 0), new Vector2(-155, 235),
-                UnityEngine.Device.Application.isMobilePlatform);
-            reloadButton = Button("Przeładuj", hud.transform, new Vector2(1, 0), new Vector2(-370, 80), new Vector2(160, 65), game.Player.Reload);
-            grenadeButton = Button("Granat", hud.transform, new Vector2(1, 0), new Vector2(-370, 165), new Vector2(160, 65), game.ThrowGrenade);
-            automaticLabel = Label("Automatic fire", hud.transform, new Vector2(1, 0), new Vector2(-155, 265), new Vector2(285, 60), 21, TextAnchor.MiddleCenter);
-            Bind(automaticLabel, "AUTO\nCEL I OGIEŃ");
-            automaticLabel.color = Accent;
-            RefreshControls();
-            notice = Label("Notice", hud.transform, new Vector2(.5f, .75f), Vector2.zero, new Vector2(900, 50), 28, TextAnchor.MiddleCenter);
-            damageFlash = Box("Damage Flash", safe, Vector2.one * .5f, Vector2.zero, Vector2.zero, Color.clear);
-            Stretch(damageFlash.rectTransform); damageFlash.raycastTarget = false;
-            screenBackgrounds.Add(damageFlash.rectTransform);
-            var enemyBars = gameObject.AddComponent<BiteBackEnemyHealthBars>();
-            enemyBars.Initialize(game, (RectTransform)hud.transform);
-        }
-
-        void StretchHudText(Text text, float y)
-        {
-            var rect = text.rectTransform;
-            rect.anchorMin = new Vector2(0, 1); rect.anchorMax = Vector2.one;
-            rect.pivot = new Vector2(.5f, .5f);
-            rect.offsetMin = new Vector2(25, y - 21); rect.offsetMax = new Vector2(-175, y + 21);
-            text.resizeTextForBestFit = true; text.resizeTextMinSize = 17; text.resizeTextMaxSize = text.fontSize;
-        }
-
         void BuildMenu()
         {
-            menu = Panel("Main Menu");
+            menu = Overlay("Main Menu", .22f); screens.Add(menu);
             Transform card = Card(menu.transform, 1260, 700);
-            TextAt(card, "MIASTO NALEŻY DO NICH. JESZCZE.", 60, 48, 690, 40, 21, Accent);
-            TextAt(card, "BITE\nBACK", 55, 100, 680, 250, 104, Color.white, FontStyle.Bold);
-            TextAt(card, "Przetrwaj kolejną ulicę.", 60, 355, 670, 55, 30, Muted);
-            menuMoney = TextAt(card, "", 60, 440, 640, 60, 35, Gold);
+            card.GetComponent<Image>().color = Color.clear;
+            var actions = BoxAt("Menu actions background", card, 770, 65, 455, 610, new Color(.035f, .055f, .07f, .87f));
+            actions.raycastTarget = false;
+            var profile = BoxAt("Menu profile background", card, 40, 440, 690, 183, new Color(.035f, .055f, .07f, .76f));
+            profile.raycastTarget = false;
+            BuildMenuLogo(card);
+            var versionBadge = BoxAt("Game version background", card, 280, 392, 200, 40, Ink);
+            versionBadge.raycastTarget = false;
+            var version = TextAt(versionBadge.transform, "v" + Application.version, 8, 0, 184, 40, 24, Color.white, FontStyle.Bold);
+            version.alignment = TextAnchor.MiddleCenter;
+            version.resizeTextForBestFit = true; version.resizeTextMinSize = 18; version.resizeTextMaxSize = 24;
+            menuMoney = TextAt(card, "", 60, 450, 640, 55, 32, Gold);
             bestScore = TextAt(card, "", 60, 505, 640, 40, 24, Muted);
             equipped = TextAt(card, "", 60, 555, 650, 45, 24, Color.white);
-            ButtonAt("GRAJ", card, 795, 90, 405, 78, ShowModeSelection, Accent);
-            ButtonAt("ZBROJOWNIA", card, 795, 188, 405, 62, ShowArmory, Surface);
-            ButtonAt("SKLEP", card, 795, 268, 405, 62, ShowShop, Accent);
-            ButtonAt("USTAWIENIA", card, 795, 348, 405, 62, () => ShowOptions(menu), Surface);
-            ButtonAt("JAK GRAĆ", card, 795, 428, 405, 62, () => SelectScreen(help), Surface);
-            ButtonAt("CREDITSY", card, 795, 508, 405, 62, () => SelectScreen(credits), Surface);
-            ButtonAt("WYJDŹ", card, 795, 588, 405, 62,
+            ButtonAt("GRAJ", card, 795, 90, 405, 78, ShowArmory, Accent);
+            ButtonAt("SKLEP", card, 795, 200, 405, 66, ShowShop, Accent);
+            ButtonAt("USTAWIENIA", card, 795, 296, 405, 66, () => ShowOptions(menu), Surface);
+            ButtonAt("JAK GRAĆ", card, 795, 392, 405, 66, () => SelectScreen(help), Surface);
+            ButtonAt("CREDITSY", card, 795, 488, 405, 66, () => SelectScreen(credits), Surface);
+            ButtonAt("WYJDŹ", card, 795, 584, 405, 66,
                 () => Confirm("Zamknąć Bite Back?\nTwoje dolary i bronie są zapisane.", Quit), Surface);
-            TextAt(card, "BITE BACK  /  " + Application.version, 60, 644, 640, 28, 17, Muted);
         }
 
         void BuildCredits()
@@ -227,7 +191,7 @@ namespace BiteBack.Prototype
             }
             armoryHint = TextAt(card, "", 50, 660, 1160, 48, 22, Muted);
             ButtonAt("POWRÓT", card, 50, 730, 260, 58, ShowMenu, Surface, BiteBackUISound.Back);
-            ButtonAt("GRAJ", card, 870, 730, 340, 58, ShowModeSelection, Accent);
+            ButtonAt("DALEJ", card, 870, 730, 340, 58, ShowModeSelection, Accent);
         }
 
         void BuildOptions()
@@ -316,7 +280,7 @@ namespace BiteBack.Prototype
                 () => StartWithMode(BiteBackFireMode.Automatic), Accent, BiteBackUISound.Confirm);
 
             modeSelectionHint = TextAt(card, "", 55, 480, 990, 50, 22, Muted);
-            ButtonAt("ANULUJ", card, 55, 545, 270, 55, CloseModeSelection, Surface, BiteBackUISound.Back);
+            ButtonAt("POWRÓT", card, 55, 545, 270, 55, CloseModeSelection, Surface, BiteBackUISound.Back);
         }
 
         void ShowModeSelection()
@@ -451,7 +415,7 @@ namespace BiteBack.Prototype
         }
         public void ShowMenu() { SelectScreen(menu); RefreshMenu(); }
         public void ShowPause() { SelectScreen(pause); }
-        public void ShowRun() { RefreshControls(); SelectScreen(null); RefreshPacing(); notice.text = ""; nextRefresh = 0; }
+        public void ShowRun() { RefreshControls(); SelectScreen(null); RefreshHudBars(true); RefreshPacing(); notice.text = ""; nextRefresh = 0; }
         public void RefreshMenu()
         {
             menuMoney.text = L("PORTFEL   ") + game.Profile.money + " $";
@@ -557,6 +521,7 @@ namespace BiteBack.Prototype
             }
             Color flash = damageFlash.color;
             flash.a = Mathf.MoveTowards(flash.a, 0, Time.unscaledDeltaTime * 1.5f); damageFlash.color = flash;
+            if (game.IsPlaying) RefreshHudBars();
             if (Time.unscaledTime < nextRefresh) return;
             nextRefresh = Time.unscaledTime + .15f;
             if (activeScreen == results) RefreshResults();
@@ -564,7 +529,7 @@ namespace BiteBack.Prototype
             if (!game.IsPlaying) return;
             RefreshPacing();
             int seconds = (int)game.Score.Seconds;
-            stats.text = "HP " + game.Player.Health + L("/100    Punkty ") + game.Score.Total + "    Combo ×" + game.Score.Combo +
+            stats.text = L("Punkty ") + game.Score.Total + "    Combo ×" + game.Score.Combo +
                 "    " + seconds / 60 + ":" + (seconds % 60).ToString("00") + "    " + (int)game.Score.MaxDistance + " m";
             ammo.text = (game.Player.Reloading ? L("Przeładowanie…") : L("Amunicja: ") + game.Player.Ammo + "/" + game.Player.Magazine) +
                 L("    Granaty: ") + game.Grenades + (game.Player.BoostRemaining > 0 ? L("    Obrażenia ×1.5: ") + Mathf.CeilToInt(game.Player.BoostRemaining) + " s" : "");
@@ -596,7 +561,7 @@ namespace BiteBack.Prototype
                 background.offsetMin = -lowerInset;
                 background.offsetMax = upperInset;
             }
-            hudBackground.offsetMin = new Vector2(-lowerInset.x, -140);
+            hudBackground.offsetMin = new Vector2(-lowerInset.x, -HudHeight);
             hudBackground.offsetMax = upperInset;
             foreach (var card in cards)
             {
@@ -715,7 +680,7 @@ namespace BiteBack.Prototype
                 touchZone = area.rectTransform;
                 touchZone.anchorMin = new Vector2(rightSide ? .5f : 0, 0);
                 touchZone.anchorMax = new Vector2(rightSide ? 1 : .5f, 1);
-                touchZone.offsetMin = Vector2.zero; touchZone.offsetMax = new Vector2(0, -156);
+                touchZone.offsetMin = Vector2.zero; touchZone.offsetMax = new Vector2(0, -HudHeight - 8);
                 // Both zones stay below buttons in raycast order. A button press must
                 // not also start moving or shooting, even inside the right touch zone.
                 touchZone.SetAsFirstSibling();

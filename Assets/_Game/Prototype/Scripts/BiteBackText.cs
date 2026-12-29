@@ -18,6 +18,9 @@ namespace BiteBack.Prototype
             return !Polish && English.TryGetValue(source, out translated) ? translated : source;
         }
         static readonly Dictionary<string, string> English = new Dictionary<string, string> {
+            { "ZDROWIE ", "HEALTH " },
+            { "Punkty ", "Score " },
+            { "Przeładowanie", "Reloading" },
             { "PAUZA", "PAUSE" },
             { "RUCH", "MOVE" },
             { "CEL I OGIEŃ", "AIM & FIRE" },
@@ -27,6 +30,7 @@ namespace BiteBack.Prototype
             { "MIASTO NALEŻY DO NICH. JESZCZE.", "THE CITY IS THEIRS. FOR NOW." },
             { "Przetrwaj kolejną ulicę.", "Survive the next street." },
             { "GRAJ", "PLAY" },
+            { "DALEJ", "CONTINUE" },
             { "ZBROJOWNIA", "ARMORY" },
             { "SKLEP", "SHOP" },
             { "USTAWIENIA", "SETTINGS" },

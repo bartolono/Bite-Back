@@ -8,7 +8,7 @@ This is my Unity game project created as part of my studies at WSB Merito Univer
 
 **Bite Back** is a low-poly, isometric zombie survival shooter for Android. Explore a procedurally generated city, survive increasingly difficult hordes and earn money to unlock and upgrade weapons.
 
-The project is still in development. The latest update is **0.8.2**.
+The project is still in development. The latest update is **0.9.2**.
 
 ## List of contents
 
@@ -30,6 +30,9 @@ The project is still in development. The latest update is **0.8.2**.
 - Zombies navigate around vehicles, take detours around barricades and use garden entrances.
 - Buildings keep consistent proportions; player and zombie silhouettes remain visible behind walls.
 - Manual aiming or automatic firing, selected before each run.
+- Health bar with a numeric value, disabled empty-grenade button, animated reload progress and an icon-only pause control.
+- A top-edge horde bar fills during the countdown and drains during the horde, using the actual changing phase durations.
+- Main menu with the Bite Back logo, a fresh city on each return from a run, a moving camera and eight cosmetic wandering zombies. Play opens the armory before mode selection.
 - Imported zombie walking and weapon reload animations. Zombies use the original procedural attack by default; the imported attack remains an optional comparison.
 - Growing hordes with regular zombies, sprinters and brutes.
 - Increasing pressure in long runs, with offscreen arrivals that gradually favor the direction of travel.
@@ -96,7 +99,7 @@ From minutes 2 to 8, the chance of favoring an arrival ahead of the player's act
 
 Bridge configuration is created automatically after importing **0.7.7**. **Bite Back > 27 Configure Bridges** opens `Assets/_Game/Prototype/Resources/BiteBackBridgeSettings.asset`. Canals can be disabled, spaced every 4–10 districts (five, or 300 metres, by default), and configured to have wrecks on 0–100% of bridges (55% by default). Changes apply on the next run; importing again preserves edited settings. Without configured cars, bridges remain available with empty decks.
 
-A run's seed determines whether its parallel canals run east–west or north–south. Version **0.7.8** places the first canal in the starting district. The player starts on dry land, with a fully streamed bridge about 36 metres away; distant districts retain their seed-based crossing positions. The previous placement could be missed indefinitely while travelling parallel to the canals. Each 60-metre canal segment has one crossing in one of three positions, connected to roads along both banks. A 15-metre waterway sits below street level, while the 10-metre bridge deck stays level with the roads. Continuous concrete parapets prevent entry into water. The layout, visible barriers, colliders and zombie navigation share the same dimensions, including at negative-coordinate chunk seams.
+A run's seed determines canal orientation, strip offset and crossing positions. Version **0.9.1** removes the forced canal and fixed crossing in the starting district: water may be nearby or several districts away, depending on the new map. The player still starts on dry land. The strip spacing remains configurable; revisiting a streamed district preserves its water and bridge geometry. Each 60-metre canal segment has one crossing in one of three positions, connected to roads along both banks. A 15-metre waterway sits below street level, while the 10-metre bridge deck stays level with the roads. Continuous concrete parapets prevent entry into water. The layout, visible barriers, colliders and zombie navigation share the same dimensions, including at negative-coordinate chunk seams.
 
 In Unity Play Mode, **Bite Back > 29 Locate Nearest Bridge** frames the nearest loaded bridge in the **Scene** view and logs its world coordinates. It leaves the player in place and reports missing, disabled or unfinished generation instead of displaying a fabricated preview. **27 Configure Bridges** reports whether bridge generation is enabled.
 
@@ -108,7 +111,7 @@ Canal water uses a shared opaque URP shader with gently moving ripple bands. The
 
 **Bite Back > 31 Configure Water** opens `Assets/_Game/Prototype/Resources/BiteBackWater/Water.mat`. Adjust **Flow speed** (default 0.65; zero stops the motion), **Ripple density** (0.75), **Ripple strength** (0.55), **Water color** and **Ripple color**, then start a new run. The world clones this material once, shares it among districts and releases the clone on teardown. The asset references its shader directly so the Android build includes it. Device frame rate and shader compilation still need verification in Unity/Android.
 
-For Google Play closed tests, build a signed Android App Bundle (AAB) using the existing app identifier and upload key. Every uploaded build needs a higher Android Bundle Version Code. The **0.8.2** editor migration (**Bite Back > 36 Set Game Version 0.8.2**) upgrades earlier numeric versions once and preserves later or custom version strings. Real purchases and ads require their respective local/store configuration and device testing.
+For Google Play closed tests, build a signed Android App Bundle (AAB) using the existing app identifier and upload key. Every uploaded build needs a higher Android Bundle Version Code. The **0.9.2** editor migration (**Bite Back > 39 Set Game Version 0.9.2**) upgrades earlier numeric versions once and preserves later or custom version strings. Real purchases and ads require their respective local/store configuration and device testing.
 
 Version **0.8.1** uses the in-place `Zombie@Walk01` clip for zombie movement and restores the original procedural attack by default. Only the zombie moving state is replaced: the standing pose, player locomotion and gameplay movement remain unchanged. Playback follows actual horizontal movement, with a 0.5–3x visual cap and compensation for the existing runner/brute Animator speed. **Zombie Walk Reference Speed** adjusts step cadence without altering pursuit speed. Re-run **33 Configure Imported Animations** after applying the update, then restart Play Mode. The first 0.8.1 setup disables the imported attack while preserving the player reload preference; later setup runs preserve edited choices.
 
@@ -131,6 +134,7 @@ The packages and generated animation assets are excluded from Git. A fresh clone
 | `Tests/Shop` | Purchase delivery, receipt replay, save failures and billing adapter regression checks |
 | `Tests/Balance` | Long-run progression, pool budgets, directional arrivals, migration and version checks |
 | `Tests/Bridges` | Canal continuity, two-way pursuit, wreck clearances, existing-city navigation, mesh/collider alignment, streaming, sidewalk geometry, water material lifecycle and editor setup checks |
+| `Tests/HudMenu` | HUD state, real player reload timers, horde schedule oracle, fresh-menu world lifecycle, cosmetic walker placement, blocked menu updates, animation regression and version checks using Unity API doubles |
 | `Tests/ImportedAnimations` | Reload and attack timing, cancellation, pause, pooled reuse, weapon attachment, procedural fallback, editor setup and version checks |
 
 The C# checks run with .NET 8. Editor and billing integration checks use API test doubles; they do not replace Play Mode, Android builds or device performance checks.
@@ -156,3 +160,17 @@ The listed Kenney asset packs use the CC0 license. The WSB Merito logo comes fro
 Optional animations by **Kevin Iglesias**: [Human Soldier Animations FREE](https://kevdev.itch.io/human-soldier-animations-free) and [Zombie Monster Animations FREE](https://assetstore.unity.com/packages/3d/characters/humanoids/fantasy/zombie-monster-animations-free-259680). Obtain and import these packages separately under their applicable license. The repository and update ZIP contain integration code, not the author's animation source files. See the [publisher's license information](https://www.keviniglesias.com/#license).
 
 **Author:** [Bartosz Gmurkowski](https://github.com/bartolono)
+
+## HUD and menu (0.9.2)
+
+The HUD uses the existing player health and reload timer. The grenade control grays out and stops accepting presses at zero, then becomes available immediately after a pickup. The reload button fills from gray to teal and displays the remaining seconds. The health bar includes its numeric value and turns amber/red at half/quarter health. The pause control uses two vertical bars.
+
+The thin top bar fills towards the next horde, turns red on arrival and drains for the duration of that horde. The director supplies the actual interval for each wave, including the first countdown and the minimum gap. Opening pause does not advance either gameplay timer. PL/EN text, manual/automatic aiming and screen safe areas remain supported.
+
+The main menu displays the existing transparent Bite Back logo from `Resources/BiteBackMenu/BiteBackLogo.png`. A translucent action panel leaves the generated map visible. `BiteBackMenuBackdrop` uses a fresh preview map when the game opens or returns from a run. Its 40-second camera loop is three times faster than in 0.9.0. Eight pooled, non-combat walkers are placed before the menu is shown; missing safe spots do not cause delayed visible spawns. Walkers select reachable nearby points, check clear paths and constrain movement using the city navigation. They use the existing zombie walk setup. No extra scene, video, audio or vendor animation package is required by this update.
+
+The two decorative slogans next to the logo have been removed. In 0.9.2, the version number is centered immediately below the logo, using larger bold white text on a dark badge for contrast over the moving map. The main menu has a single Play entry: Play → Armory → Continue → mode selection → run. Canceling mode selection returns to the armory. Returning from the armory or settings keeps the current menu preview; ending/leaving a run creates a new one. The dedicated retry action on the results screen retains its existing flow.
+
+The backdrop is hidden before each run, keeps gameplay pickups and the player out of the menu, and pauses its camera/walkers during ads, checkout and loss of focus. It does not award kills, rewards or run progress. Parameters such as walker count, movement radius and camera loop are in `BiteBackMenuBackdrop.cs`. A nonzero `fixedSeed` still pins gameplay for deliberate debugging, but menu visits always get a new seed. Normal gameplay uses the existing default `fixedSeed = 0`. Existing animation assets and local ad settings are not included in the overlay.
+
+Run the standalone checks with `dotnet run --project Tests/HudMenu/HudMenuTests.csproj -c Release` (.NET 8). These execute production HUD update methods, player reload code, run-director timing and cosmetic-walker/world transition logic with Unity service/graphics doubles. Run `dotnet run --project Tests/Bridges/BridgeTests.csproj -c Release` for canal placement, geometry, navigation and streaming checks. They are not a Unity build, FBX render, physics test or Android performance measurement. Verify the layout and navigation in Unity and on a phone before producing the next AAB. See `Delivery/HudMenu/INSTALL_PL.md` for the HUD/menu update and `Delivery/MenuVersion/INSTALL_PL.md` for the small 0.9.2 version-label overlay.

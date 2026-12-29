@@ -8,7 +8,7 @@ namespace BiteBack.Prototype
 {
     public enum PrototypeState { Menu, Playing, Paused, Results }
 
-    public sealed class BiteBackGame : MonoBehaviour
+    public sealed partial class BiteBackGame : MonoBehaviour
     {
         public BiteBackSettings settings;
         public Camera sceneCamera;
@@ -52,6 +52,7 @@ namespace BiteBack.Prototype
         BiteBackZombieTypesSettings zombieTypesSettings;
         BiteBackZombieTypeDirector zombieTypeDirector;
         Material runnerMaterial, bruteMaterial;
+        BiteBackMenuBackdrop menuBackdrop;
         bool initialized;
         string currentRunId;
         BiteBackExploration exploration;
@@ -164,26 +165,23 @@ namespace BiteBack.Prototype
             UI = new GameObject("Bite Back UI").AddComponent<BiteBackUI>();
             UI.transform.SetParent(transform);
             UI.Initialize(this);
-            RebuildWorld();
+            RebuildWorld(true);
             State = PrototypeState.Menu;
+            menuBackdrop = gameObject.AddComponent<BiteBackMenuBackdrop>();
+            menuBackdrop.Initialize(this);
+            Player.gameObject.SetActive(false);
+            menuBackdrop.Enter(Vector3.zero);
             UI.ShowMenu();
-            PositionCamera(true);
             initialized = true;
             Ads.Initialize();
             Store.Initialize(this);
         }
 
-        void RebuildWorld()
-        {
-            if (World != null) { World.gameObject.SetActive(false); Destroy(World.gameObject); }
-            Seed = settings.fixedSeed != 0 ? settings.fixedSeed : UnityEngine.Random.Range(1, int.MaxValue);
-            World = new GameObject("Generated City").AddComponent<BiteBackWorld>();
-            World.transform.SetParent(transform);
-            World.Generate(Seed, settings);
-        }
         public void BeginRun()
         {
             if (!initialized || IsTransitioning || Ads.IsShowing || IsPlaying) return;
+            menuBackdrop.Exit();
+            Player.gameObject.SetActive(true);
             currentRunId = Guid.NewGuid().ToString("N");
             ClearEffects();
             foreach (var enemy in enemies) enemy.Despawn();
@@ -244,7 +242,12 @@ namespace BiteBack.Prototype
                 Feedback.PickupCollected(pickup.position, pickup.kind);
             }
         }
-        void LateUpdate() { if (initialized) PositionCamera(false); }
+        void LateUpdate()
+        {
+            if (!initialized) return;
+            if (State == PrototypeState.Menu) menuBackdrop.Tick(Time.deltaTime);
+            else PositionCamera(false);
+        }
         void UpdateExploration(Vector3 position)
         {
             // Return abandoned objects to their existing pools without awarding kills.
@@ -342,6 +345,7 @@ namespace BiteBack.Prototype
         }
         void PositionCamera(bool instant)
         {
+            if (State == PrototypeState.Menu) return;
             Vector3 destination = Player.transform.position + Vector3.up * .8f - sceneCamera.transform.forward * 32;
             sceneCamera.transform.position = instant ? destination : Vector3.Lerp(sceneCamera.transform.position, destination, 1 - Mathf.Exp(-10 * Time.unscaledDeltaTime));
         }
@@ -448,15 +452,6 @@ namespace BiteBack.Prototype
             Time.timeScale = 1; State = PrototypeState.Playing; UI.ShowRun();
             Feedback.SetPaused(false);
         }
-        public void ReturnToMenu()
-        {
-            if (Ads.IsShowing || IsTransitioning) return;
-            State = PrototypeState.Menu; Time.timeScale = 1;
-            ClearEffects();
-            foreach (var enemy in enemies) enemy.Despawn();
-            Player.SetAnimation(0); UI.ShowMenu();
-        }
-
         public void WatchRewardAd()
         {
             if (State != PrototypeState.Results || IsTransitioning || Ads.IsShowing ||

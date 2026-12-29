@@ -66,22 +66,22 @@ namespace BiteBack.Prototype
         readonly BiteBackCityLayout layout;
         readonly CityCanalOptions options;
         public bool AlongX { get; private set; }
+        public int Offset { get; private set; }
         public BiteBackCanalLayout(BiteBackCityLayout layout, CityCanalOptions options)
         {
             this.layout = layout;
             this.options = new CityCanalOptions(options.Enabled, options.Spacing, options.WreckPercent);
             AlongX = (layout.Hash(0, 0, 503) & 1) == 0;
+            Offset = (int)(layout.Hash(0, 0, 507) % (uint)this.options.Spacing);
         }
         public bool Contains(CityChunkKey key)
         {
-            // Put a canal in the starting district: the player still starts on
-            // dry land, but can discover a bridge without leaving the first area.
-            return options.Enabled && BiteBackCityLayout.Mod(AlongX ? key.Z : key.X, options.Spacing) == 0;
+            // One seed-dependent strip offset for the whole city, including negative districts.
+            // Reloading a streamed district must not reroll its water or bridge position.
+            return options.Enabled && BiteBackCityLayout.Mod(AlongX ? key.Z : key.X, options.Spacing) == Offset;
         }
         public int CrossingTile(CityChunkKey key)
         {
-            // The first crossing is about 36 m from the start in either orientation.
-            if (key.X == 0 && key.Z == 0) return 4;
             return 4 + 2 * (int)(layout.Hash(key.X, key.Z, 509) % 3);
         }
         public bool IsRoad(CityChunkKey key, int x, int z)

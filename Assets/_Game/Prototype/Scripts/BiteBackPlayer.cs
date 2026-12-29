@@ -24,6 +24,8 @@ namespace BiteBack.Prototype
         public int Ammo { get { return ammo; } }
         public int Magazine { get { return weapon == null ? 0 : weapon.magazine; } }
         public bool Reloading { get { return reloadLeft > 0; } }
+        public float ReloadRemaining { get { return Mathf.Max(0, reloadLeft); } }
+        public float ReloadProgress { get { return Reloading && reloadDuration > 0 ? Mathf.Clamp01(1 - reloadLeft / reloadDuration) : 1; } }
         public float BoostRemaining { get { return Mathf.Max(0, boostUntil - Time.time); } }
         Vector3 ShotOrigin { get { return transform.position + Vector3.up * .9f; } }
 

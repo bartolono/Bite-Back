@@ -89,7 +89,7 @@ namespace BiteBack.Prototype
     {
         public BiteBackRunPhase Phase;
         public int Wave, MaxAlive, BatchSize;
-        public float SpawnInterval, NextHordeIn, HordeDuration, HordeRemaining, ForwardSpawnChance;
+        public float SpawnInterval, NextHordeIn, HuntDuration, HordeDuration, HordeRemaining, ForwardSpawnChance;
         public BiteBackSpawnStats Zombie;
     }
 
@@ -168,6 +168,7 @@ namespace BiteBack.Prototype
                 Phase = BiteBackRunPhase.Hunt,
                 Wave = 1,
                 NextHordeIn = (float)Math.Max(0, firstHorde - seconds),
+                HuntDuration = firstHorde,
                 HordeDuration = horde,
                 SpawnInterval = Lerp(lower.spawnInterval, upper.spawnInterval, blend),
                 MaxAlive = Round(Lerp(lower.maxAlive, upper.maxAlive, blend)),
@@ -223,6 +224,7 @@ namespace BiteBack.Prototype
             else
             {
                 result.Wave = low + 2;
+                result.HuntDuration = (float)Math.Max(minimumGap, betweenHordes - ((double)low + 1) * gapDecrease);
                 result.NextHordeIn = (float)Math.Max(0, HordeStart(low + 1) - elapsed);
                 result.HordeDuration = (float)(duration + growth);
             }
