@@ -68,7 +68,8 @@ namespace BiteBack.Prototype
                 new Vector2(285, 60), 21, TextAnchor.MiddleCenter);
             Bind(automaticLabel, "AUTO\nCEL I OGIEŃ"); automaticLabel.color = Accent;
             RefreshControls();
-            notice = Label("Notice", hud.transform, new Vector2(.5f, .75f), Vector2.zero, new Vector2(900, 50), 28, TextAnchor.MiddleCenter);
+            BuildAnnouncements();
+            BuildPickupNotices();
             damageFlash = Box("Damage Flash", safe, Vector2.one * .5f, Vector2.zero, Vector2.zero, Color.clear);
             Stretch(damageFlash.rectTransform); damageFlash.raycastTarget = false;
             screenBackgrounds.Add(damageFlash.rectTransform);
@@ -99,7 +100,7 @@ namespace BiteBack.Prototype
 
         static void ReadableBarCaption(Text text)
         {
-            text.color = Color.white; text.fontStyle = FontStyle.Bold;
+            text.color = Color.white; BiteBackTypography.Apply(text, FontStyle.Bold);
             var outline = text.gameObject.AddComponent<Outline>();
             outline.effectColor = new Color(0, 0, 0, .8f); outline.effectDistance = new Vector2(1, -1);
         }

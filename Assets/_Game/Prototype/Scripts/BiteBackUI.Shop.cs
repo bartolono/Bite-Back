@@ -25,7 +25,6 @@ namespace BiteBack.Prototype
             foreach (var binding in translatedLabels)
                 if (binding.Key != null) binding.Key.text = L(binding.Value);
             RefreshOptions(); RefreshMenu(); RefreshResults(); RefreshShop();
-            notice.text = "";
         }
         void BuildShop()
         {

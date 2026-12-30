@@ -17,6 +17,7 @@ namespace BiteBack.Prototype
         float operationStarted, checkoutStarted;
         public bool Ready { get; private set; }
         public bool CheckoutOpen { get; private set; }
+        public bool BusyWithPurchases { get { return Working || confirming.Count > 0; } }
         public bool Working { get { return fetching || CheckoutOpen; } }
         public string Status { get { return BiteBackText.Get(status); } }
 

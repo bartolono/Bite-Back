@@ -17,6 +17,7 @@ namespace BiteBack.Prototype
         BiteBackCombatSettings config;
         AudioClip[] clips;
         AudioSource[] voices;
+        float[] voiceVolumes;
         bool[] pausedVoices;
         BiteBackFeedbackBudget budget;
         ParticleSystem particles;
@@ -44,7 +45,7 @@ namespace BiteBack.Prototype
                 config.reloadStart, config.reloadReady, config.zombieHit, config.surfaceHit,
                 config.zombieDeath, config.playerHurt, config.grenadeThrow, config.explosion, config.pickup };
             budget = new BiteBackFeedbackBudget(Mathf.Clamp(config.maxVoices, 4, 24));
-            voices = new AudioSource[budget.Capacity]; pausedVoices = new bool[budget.Capacity];
+            voices = new AudioSource[budget.Capacity]; voiceVolumes = new float[budget.Capacity]; pausedVoices = new bool[budget.Capacity];
             for (int i = 0; i < voices.Length; i++)
             {
                 var child = new GameObject("Combat voice " + i);
@@ -119,7 +120,9 @@ namespace BiteBack.Prototype
 
         void Update()
         {
-            if (!ready || paused || AudioListener.pause) return;
+            if (!ready) return;
+            for (int i = 0; i < voices.Length; i++) voices[i].volume = voiceVolumes[i] * game.Preferences.EffectsVolume;
+            if (paused || AudioListener.pause) return;
             audioClock += Time.unscaledDeltaTime;
             for (int i = 0; i < rings.Length; i++)
             {
@@ -145,7 +148,11 @@ namespace BiteBack.Prototype
                     pausedVoices[i] = voices[i].isPlaying;
                     if (pausedVoices[i]) voices[i].Pause();
                 }
-                else if (pausedVoices[i]) { voices[i].UnPause(); pausedVoices[i] = false; }
+                else if (pausedVoices[i])
+                {
+                    voices[i].volume = voiceVolumes[i] * game.Preferences.EffectsVolume;
+                    voices[i].UnPause(); pausedVoices[i] = false;
+                }
             }
             if (particles != null) { if (value) particles.Pause(); else particles.Play(); }
         }
@@ -166,7 +173,8 @@ namespace BiteBack.Prototype
             if (slot < 0) return;
             var source = voices[slot];
             source.Stop(); source.clip = clip; source.pitch = pitch;
-            source.volume = Mathf.Clamp01(volume * config.soundVolume * attenuation * attenuation);
+            voiceVolumes[slot] = Mathf.Clamp01(volume * config.soundVolume * attenuation * attenuation);
+            source.volume = voiceVolumes[slot] * game.Preferences.EffectsVolume;
             source.panStereo = game.sceneCamera == null ? 0 :
                 Mathf.Clamp(Vector3.Dot(relative, game.sceneCamera.transform.right) / 16, -.65f, .65f);
             source.priority = 160 - Mathf.Clamp(priority, 0, 4) * 30;

@@ -32,6 +32,17 @@ namespace BiteBack.Prototype
             Commit(next);
             return true;
         }
+        public void ResetProgress()
+        { Commit(BiteBackProgressRules.Reset(Profile)); }
+
+        public int RecoverPurchasedCash()
+        {
+            var next = deserialize(serialize(Profile));
+            int recovered = BiteBackProgressRules.Recover(next);
+            if (recovered > 0) Commit(next);
+            return recovered;
+        }
+
         public void SetNoForcedAds(bool owned)
         {
             if (Profile.noForcedAds == owned) return;

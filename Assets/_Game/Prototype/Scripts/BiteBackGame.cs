@@ -53,6 +53,7 @@ namespace BiteBack.Prototype
         BiteBackZombieTypeDirector zombieTypeDirector;
         Material runnerMaterial, bruteMaterial;
         BiteBackMenuBackdrop menuBackdrop;
+        BiteBackAudioDirector audioDirector;
         bool initialized;
         string currentRunId;
         BiteBackExploration exploration;
@@ -175,6 +176,8 @@ namespace BiteBack.Prototype
             initialized = true;
             Ads.Initialize();
             Store.Initialize(this);
+            audioDirector = gameObject.AddComponent<BiteBackAudioDirector>();
+            audioDirector.Initialize(this);
         }
 
         public void BeginRun()
@@ -203,6 +206,8 @@ namespace BiteBack.Prototype
             }
             Time.timeScale = 1;
             State = PrototypeState.Playing;
+            audioDirector.RoundStarted();
+            UI.ResetAnnouncements();
             UI.ShowRun();
             PositionCamera(true);
             Physics.SyncTransforms();
@@ -225,7 +230,10 @@ namespace BiteBack.Prototype
             CurrentPacing = plan.Pacing;
             if (CurrentPacing.Phase == BiteBackRunPhase.Horde &&
                 (previousPacing.Phase != BiteBackRunPhase.Horde || previousPacing.Wave != CurrentPacing.Wave))
-                UI.Notice(BiteBackText.Get("Nadciąga horda ") + CurrentPacing.Wave + "!");
+            {
+                UI.AnnounceHorde(CurrentPacing.Wave);
+                audioDirector.HordeStarted();
+            }
             SpawnEnemies(plan, position);
             foreach (var pickup in pickups)
             {
@@ -236,9 +244,10 @@ namespace BiteBack.Prototype
                 if (pickup.kind == 0 && Player.Health >= 100) continue;
                 if (pickup.kind == 2 && Grenades >= 3) continue;
                 pickup.active = false; pickup.view.SetActive(false);
-                if (pickup.kind == 0) { Player.Heal(); UI.Notice(BiteBackText.Get("Apteczka +30 HP")); }
-                else if (pickup.kind == 1) { Player.Boost(); UI.Notice(BiteBackText.Get("Obrażenia x1.5 przez 10 sekund")); }
-                else { Grenades++; UI.Notice(BiteBackText.Get("Granat +1")); }
+                if (pickup.kind == 0) Player.Heal();
+                else if (pickup.kind == 1) Player.Boost();
+                else Grenades++;
+                UI.NotifyPickup(pickup.kind);
                 Feedback.PickupCollected(pickup.position, pickup.kind);
             }
         }
@@ -321,8 +330,7 @@ namespace BiteBack.Prototype
                 if (type == BiteBackZombieType.Runner) livingRunners++;
                 else if (type == BiteBackZombieType.Brute) livingBrutes++;
                 if (zombieTypeDirector.MarkSpawned(type))
-                    UI.Notice(type == BiteBackZombieType.Runner ?
-                        BiteBackText.Get("Biegacz — szybki, ale mniej wytrzymały!") : BiteBackText.Get("Twardziel — wolny, wytrzymały i mocno uderza!"));
+                    UI.AnnounceEnemy(type);
             }
         }
         bool OutsideView(Vector3 position, float height)
@@ -436,7 +444,7 @@ namespace BiteBack.Prototype
             SaveProfile();
             State = PrototypeState.Results;
             ClearEffects(); Player.SetAnimation(0);
-            if (Player.Health <= 0) Feedback.PlayerDefeated(Player.transform.position);
+            audioDirector.RoundEnded(Player.Health <= 0);
             Time.timeScale = 0;
             UI.ShowResults();
         }

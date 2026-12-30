@@ -30,6 +30,7 @@ namespace BiteBack.Prototype
     {
         public string transaction, product;
         public int quantity;
+        public int cashGranted;
     }
 
     public enum BiteBackGrantResult { Granted, AlreadyGranted, Invalid, WalletFull }
@@ -53,7 +54,7 @@ namespace BiteBack.Prototype
             if ((long)profile.money + item.Cash > int.MaxValue) return BiteBackGrantResult.WalletFull;
             profile.money += item.Cash;
             if (item.RemovesAds) profile.noForcedAds = true;
-            profile.purchases.Add(new BiteBackPurchaseStamp { transaction = transaction, product = id, quantity = quantity });
+            profile.purchases.Add(new BiteBackPurchaseStamp { transaction = transaction, product = id, quantity = quantity, cashGranted = item.Cash });
             return BiteBackGrantResult.Granted;
         }
     }

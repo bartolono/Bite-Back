@@ -63,6 +63,8 @@ namespace BiteBack.Prototype
         public bool lastRunBonusClaimed;
         public int completedRuns;
         public bool noForcedAds;
+        // Local recovery reserve created only by the explicit in-game progress reset.
+        public long recoverablePurchasedCash;
         public List<BiteBackPurchaseStamp> purchases = new List<BiteBackPurchaseStamp>();
 
         public void Sanitize()
@@ -82,6 +84,7 @@ namespace BiteBack.Prototype
             if (selected < 0 || selected >= 3 || !unlocked[selected]) selected = 0;
             lastRunReward = Math.Max(0, lastRunReward);
             completedRuns = Math.Max(0, completedRuns);
+            recoverablePurchasedCash = Math.Max(0, recoverablePurchasedCash);
             if (purchases == null) purchases = new List<BiteBackPurchaseStamp>();
         }
 

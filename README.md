@@ -8,7 +8,7 @@ This is my Unity game project created as part of my studies at WSB Merito Univer
 
 **Bite Back** is a low-poly, isometric zombie survival shooter for Android. Explore a procedurally generated city, survive increasingly difficult hordes and earn money to unlock and upgrade weapons.
 
-The project is still in development. The latest update is **0.9.2**.
+The project is still in development. The latest update is **0.10.2**.
 
 ## List of contents
 
@@ -43,7 +43,10 @@ The project is still in development. The latest update is **0.9.2**.
 - Unity Ads: optional rewarded ads to double the run reward and interstitials between runs.
 - Google Play purchases for in-game currency and removal of forced ads; optional rewarded ads remain available.
 - English and Polish support, with automatic Polish selection on Polish-language devices and manual language selection in settings.
-- Local progression, sound effects, settings and a credits screen.
+- Cinematic suspense music for menu and gameplay, defeat music, horde warnings and nearby zombie groans.
+- Refreshed pistol, shotgun, rifle and grenade sounds; independent master, music and SFX volume controls.
+- Barlow Semi Condensed typography with Polish characters, real bold headings and updated credits.
+- Local progression, settings and a credits screen.
 
 Further balancing, mobile optimization, animation and interface polish are planned. The project is intended for university assessment and is available to invited testers through Google Play closed testing.
 
@@ -174,3 +177,38 @@ The two decorative slogans next to the logo have been removed. In 0.9.2, the ver
 The backdrop is hidden before each run, keeps gameplay pickups and the player out of the menu, and pauses its camera/walkers during ads, checkout and loss of focus. It does not award kills, rewards or run progress. Parameters such as walker count, movement radius and camera loop are in `BiteBackMenuBackdrop.cs`. A nonzero `fixedSeed` still pins gameplay for deliberate debugging, but menu visits always get a new seed. Normal gameplay uses the existing default `fixedSeed = 0`. Existing animation assets and local ad settings are not included in the overlay.
 
 Run the standalone checks with `dotnet run --project Tests/HudMenu/HudMenuTests.csproj -c Release` (.NET 8). These execute production HUD update methods, player reload code, run-director timing and cosmetic-walker/world transition logic with Unity service/graphics doubles. Run `dotnet run --project Tests/Bridges/BridgeTests.csproj -c Release` for canal placement, geometry, navigation and streaming checks. They are not a Unity build, FBX render, physics test or Android performance measurement. Verify the layout and navigation in Unity and on a phone before producing the next AAB. See `Delivery/HudMenu/INSTALL_PL.md` for the HUD/menu update and `Delivery/MenuVersion/INSTALL_PL.md` for the small 0.9.2 version-label overlay.
+
+
+## Audio and typography (0.10.0)
+
+The menu and combat use original instrumental cinematic suspense cues generated with OpenAI Sound. New defeat music, a horde warning and infrequent nearby-zombie groans accompany refreshed pistol, shotgun, rifle and explosion clips. Existing reload, hit, pickup and interface sounds remain connected. The original source recordings are not taken from commercial songs or film scores. Loop endpoints and levels were edited for this game.
+
+`BiteBackAudioDirector` owns four fixed sources: menu score, gameplay score, a round cue and one nearby-zombie voice. Music fades between menu and gameplay, ducks while paused and gives the defeat sting space before the quiet results score. It suspends playback during ads, checkout, transitions and loss of focus. Zombie ambience uses its own random generator and only living enemies within 14 metres; preview walkers remain silent. The existing bounded combat-voice pool remains in use. Long music clips import as streaming Vorbis, short effects as PCM.
+
+Settings have separate music and sound-effect sliders beneath the existing master volume. The old master value is preserved; first-use master, music and effects now default to 100%. The old 65% music default migrates to 100% once; other saved choices are retained. Values persist locally. The UI now uses unmodified Barlow Semi Condensed Medium and Bold by Jeremy Tribby / The Barlow Project Authors. Fonts are from the [official Google Fonts repository](https://github.com/google/fonts/tree/main/ofl/barlowsemicondensed); the bundled `Resources/BiteBackFonts/OFL.txt` contains the SIL Open Font License 1.1 and copyright notice. The font has all Polish characters used by the game. Upgrade comparisons use a supported chevron, and missing font assets fall back to Unity's built-in font. The mode-selection Back label and previous HUD/menu flow remain in place.
+
+Import the overlay with its `.meta` files outside Play Mode. Version 0.10.0 is applied automatically; the manual command is **Bite Back > 40 Set Game Version 0.10.0**. See `Delivery/AudioTypography/INSTALL_PL.md`. No ad identifiers or ad-test settings are changed.
+
+`dotnet run --project Tests/Audio/AudioTests.csproj -c Release` checks production audio lifecycle, volume persistence and font-selection code using Unity doubles. The checks are not a Unity build, audible review or phone performance measurement. Font glyphs, audio decoding, levels and loop boundaries are also checked separately. Listen to the final mix and inspect the UI in Unity/on the target device before the next AAB. This update does not include the planned engineering thesis.
+
+
+## Clearer alerts and progress reset (0.10.1)
+
+Large horde / new-enemy banners have a dark background, a bold 44-point headline, colored accents and smooth opacity fades (0.3 seconds in, 0.65 seconds out). Horde text holds for 2.8 seconds and new-enemy text for 3.8 seconds. A bounded FIFO keeps simultaneous first-enemy announcements; pickup notices use their own label. Alerts update every frame, pause with gameplay and clear between runs. They do not intercept touch controls and support PL/EN.
+
+Open **Settings > Game Progress** from the main menu to reset progression. The confirmation shows what will be cleared and the purchased dollars that will be recoverable. Reset clears the wallet, record, unlocked weapons, upgrade levels and run-reward state. It preserves current ad-removal ownership, the fulfilled-purchase ledger and ordinary settings. No real player save is reset merely by importing this update.
+
+After an in-game reset, **Recover Purchased Dollars** credits the saved reserve once. The reserve contains all fulfilled cash purchases recorded locally, including cash spent before reset; earned dollars are excluded. New purchases after reset are awarded normally and are not also added to the existing reserve. Another reset replaces the reserve from the ledger rather than adding to it. Recovery retains any amount that does not fit in the integer wallet limit. Legacy transaction records are supported; new records also retain the amount originally delivered. Purchase IDs stay recorded so replayed store callbacks do not grant them again.
+
+Reset and recovery commit the complete profile atomically before switching the runtime profile. A failed write leaves the previous in-memory profile in place. Actions are unavailable during a run/pause, ads, checkout, purchase fetching/confirmation, scene transitions or unavailable storage. This is local recovery after the game's reset, not cloud restoration: removing app data also removes the local purchase history. The store does not return already fulfilled consumables; see [Unity IAP purchases](https://docs.unity.com/en-us/iap/purchases).
+
+The automatic version step targets **0.10.1**; its manual command is **Bite Back > 41 Set Game Version 0.10.1**. `Tests/Progress` exercises production rules, real file persistence, game action guards and UI callback/announcement behavior with graphics doubles. `Tests/Shop` covers the billing adapter with store doubles; `Tests/Audio` covers audio defaults, migration and the audio lifecycle. These are not Unity builds or Google Play device tests. Check the actual layout, fades and a reset on a test save before creating the next AAB. See `Delivery/ProgressAlerts/INSTALL_PL.md`; combined 0.10.0–0.10.1 release text is included there. The engineering thesis remains deferred.
+
+
+## Pickup messages (0.10.2)
+
+Medkits, damage boosts and grenades now have their own animated message below the important-alert banner. The two lanes share top-relative layout constants: horde/enemy alerts occupy y=162–282, pickups occupy y=296–380, leaving a 14-unit gap at every supported width. Pickup cards use a dark backing, a 34-point bold title and a smaller effect description with distinct colors. Neither lane intercepts touch controls.
+
+Pickup feedback has an independent bounded queue. Quick repetitions are counted under “Collected”, and pending entries of the same type merge. Different pickups keep their order and are not held indefinitely behind a stream of repeated items. Fade-in is 0.2 s, hold 1.7 s, fade-out 0.5 s. This counter describes collected items, not an extra gameplay multiplier. Health, damage-boost and grenade rules remain unchanged. Pausing/ads suspend animation; returning to menu/results or starting a new round clears old messages. Both lanes refresh in PL/EN without clearing their queues on language changes.
+
+Version upgrade: **Bite Back > 42 Set Game Version 0.10.2** (also automatic on import). See `Delivery/PickupNotices/INSTALL_PL.md`. The progress test harness checks independent queues, burst aggregation, fades, pause/ad behavior, language changes and the fixed gap across four safe-area widths. It uses UI doubles, not an actual Unity render. Audio and purchase behavior from 0.10.0–0.10.1 are unchanged.

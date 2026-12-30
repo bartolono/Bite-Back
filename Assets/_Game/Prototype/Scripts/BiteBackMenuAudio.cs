@@ -40,7 +40,7 @@ namespace BiteBack.Prototype
             if (clip == null) return;
             nextClick = Time.unscaledTime + .035f;
             source.Stop(); source.clip = clip; source.pitch = 1;
-            source.volume = Mathf.Clamp01(config.menuVolume);
+            source.volume = Mathf.Clamp01(config.menuVolume) * game.Preferences.EffectsVolume;
             source.Play();
         }
 
@@ -51,7 +51,12 @@ namespace BiteBack.Prototype
             Play();
         }
         public void Stop() { if (source != null) source.Stop(); }
-        void Update() { if (AudioListener.pause || (game != null && game.Ads != null && game.Ads.IsShowing)) Stop(); }
+        void Update()
+        {
+            if (AudioListener.pause || (game != null && game.Ads != null && game.Ads.IsShowing)) Stop();
+            if (source != null && config != null && game != null)
+                source.volume = Mathf.Clamp01(config.menuVolume) * game.Preferences.EffectsVolume;
+        }
         void OnApplicationPause(bool paused) { if (paused) Stop(); }
         void OnDisable() { Stop(); }
     }
