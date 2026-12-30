@@ -4,21 +4,14 @@ using UnityEngine;
 
 namespace BiteBack.Prototype.Editor
 {
-    public static class BiteBackFireSetup
+    public static class BiteBackFireTools
     {
         const string Path = "Assets/_Game/Prototype/Resources/BiteBackFireSettings.asset";
-        const string Menu = "Bite Back/22 Configure City Fire";
-        [InitializeOnLoadMethod]
-        static void Schedule() { EditorApplication.update += ApplyWhenReady; }
-        static void ApplyWhenReady()
+        const string Menu = "Bite Back/Assets/Bake Missing Roof Anchors";
+        [MenuItem(Menu, false, 40)]
+        public static void BakeMissingRoofAnchors()
         {
-            if (!CanConfigure() || EditorApplication.isUpdating || EditorApplication.isCompiling) return;
-            EditorApplication.update -= ApplyWhenReady; Configure();
-        }
-        [MenuItem(Menu)]
-        public static void Configure()
-        {
-            if (!CanConfigure()) return;
+            if (!CanBake()) return;
             var config = AssetDatabase.LoadAssetAtPath<BiteBackFireSettings>(Path);
             bool created = config == null;
             if (created) config = ScriptableObject.CreateInstance<BiteBackFireSettings>();
@@ -68,6 +61,6 @@ namespace BiteBack.Prototype.Editor
         }
         static BiteBackRoofSurface.Point ToPoint(Vector3 p) { return new BiteBackRoofSurface.Point(p.x, p.y, p.z); }
         [MenuItem(Menu, true)]
-        public static bool CanConfigure() { return !EditorApplication.isPlayingOrWillChangePlaymode && !BuildPipeline.isBuildingPlayer; }
+        public static bool CanBake() { return BiteBackEditorMenu.CanEditAssets; }
     }
 }

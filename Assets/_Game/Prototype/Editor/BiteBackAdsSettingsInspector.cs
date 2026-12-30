@@ -1,35 +1,7 @@
 using UnityEditor;
-using UnityEngine;
 
 namespace BiteBack.Prototype.Editor
 {
-    public static class BiteBackMenuAdsSetup
-    {
-        const string Folder = "Assets/_Game/Prototype/Resources";
-        const string Path = Folder + "/BiteBackAdsSettings.asset";
-
-        [MenuItem("Bite Back/7 Configure Menu And Ads")]
-        public static void Configure()
-        {
-            if (!AssetDatabase.IsValidFolder(Folder))
-                AssetDatabase.CreateFolder("Assets/_Game/Prototype", "Resources");
-            var settings = AssetDatabase.LoadAssetAtPath<BiteBackAdsSettings>(Path);
-            if (settings == null)
-            {
-                settings = ScriptableObject.CreateInstance<BiteBackAdsSettings>();
-                AssetDatabase.CreateAsset(settings, Path);
-                AssetDatabase.SaveAssets();
-            }
-            Selection.activeObject = settings;
-            EditorGUIUtility.PingObject(settings);
-            Debug.Log("Bite Back: wpisz Android Game ID i Rewarded Ad Unit ID z panelu Unity Ads. " +
-                "Pozostaw Test Mode włączone. Nowe menu działa w dotychczasowej scenie Prototype; nie uruchamiaj ponownie generatora sceny.");
-        }
-
-        [MenuItem("Bite Back/7 Configure Menu And Ads", true)]
-        public static bool CanConfigure() { return !EditorApplication.isPlayingOrWillChangePlaymode; }
-    }
-
     [CustomEditor(typeof(BiteBackAdsSettings))]
     public sealed class BiteBackAdsSettingsInspector : UnityEditor.Editor
     {

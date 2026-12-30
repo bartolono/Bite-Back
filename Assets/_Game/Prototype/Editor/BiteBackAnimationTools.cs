@@ -7,24 +7,24 @@ namespace BiteBack.Prototype.Editor
 {
     // Only copies made by this command are edited. The original controller,
     // character avatar and licensed FBX imports remain intact.
-    public static class BiteBackImportedAnimationSetup
+    public static class BiteBackAnimationTools
     {
-        const string MenuPath = "Bite Back/33 Configure Imported Animations";
+        const string MenuPath = "Bite Back/Assets/Rebuild Imported Animations";
         const string Root = "Assets/_Game/Prototype/Resources/BiteBackImportedAnimations";
         const string SettingsPath = "Assets/_Game/Prototype/Resources/BiteBackImportedAnimationSettings.asset";
         const string PrototypePath = "Assets/_Game/Prototype/Data/PrototypeSettings.asset";
         const string HumanRoot = "Assets/Kevin Iglesias/Human Animations/Animations/Male/Combat/";
         const string ZombieRoot = "Assets/Kevin Iglesias/Zombie Animations/Animations/";
 
-        [MenuItem(MenuPath)]
-        public static void Configure()
+        [MenuItem(MenuPath, false, 30)]
+        public static void Rebuild()
         {
-            if (!CanConfigure()) return;
+            if (!CanRebuild()) return;
             var prototype = AssetDatabase.LoadAssetAtPath<BiteBackSettings>(PrototypePath);
             var source = prototype != null ? prototype.characterAnimator as AnimatorController : null;
             if (source == null || AssetDatabase.GetAssetPath(source).StartsWith(Root, StringComparison.Ordinal))
             {
-                Debug.LogWarning("Bite Back: brak źródłowego Character.controller. Najpierw uruchom 6 Repair Character Rig And Animations.");
+                Debug.LogWarning("Bite Back: brak źródłowego Character.controller. Sprawdź PrototypeSettings.characterAnimator lub użyj Bite Back > Assets > Repair Character Rig.");
                 return;
             }
             var pistol = FindClip("bdb80e4d639605e42a7d10532126585d", HumanRoot + "Gun/HumanM@Gun_Reload01.fbx");
@@ -34,9 +34,9 @@ namespace BiteBack.Prototype.Editor
             // The FBX also contains a [RM] variant. Select the in-place clip by exact name.
             var walk = FindClip("1621ac1817ce8ec4e8f03177b169b81a", ZombieRoot + "Zombie@Walk01.fbx", "Zombie@Walk01");
             bool reloadReady = pistol != null && shotgun != null && rifle != null;
-            if (!reloadReady) Debug.LogWarning("Bite Back: przeładowanie wymaga Human Soldier Animations FREE: folderów Models i Animations. Zaimportuj oryginalną paczkę z avatarami Humanoid, a potem powtórz polecenie 33.");
-            if (attack == null) Debug.LogWarning("Bite Back: atak wymaga Zombie Monster Animations FREE: folderów Model i Animations. Zaimportuj oryginalną paczkę z avatarem Humanoid, a potem powtórz polecenie 33.");
-            if (walk == null) Debug.LogWarning("Bite Back: brak klipu Humanoid Zombie@Walk01. Zaimportuj foldery Model i Animations z paczki zombie, a potem powtórz polecenie 33. Zachowano dotychczasowy ruch.");
+            if (!reloadReady) Debug.LogWarning("Bite Back: przeładowanie wymaga Human Soldier Animations FREE: folderów Models i Animations. Zaimportuj oryginalną paczkę z avatarami Humanoid, a potem ponownie wybierz Bite Back > Assets > Rebuild Imported Animations.");
+            if (attack == null) Debug.LogWarning("Bite Back: atak wymaga Zombie Monster Animations FREE: folderów Model i Animations. Zaimportuj oryginalną paczkę z avatarem Humanoid, a potem ponownie wybierz Bite Back > Assets > Rebuild Imported Animations.");
+            if (walk == null) Debug.LogWarning("Bite Back: brak klipu Humanoid Zombie@Walk01. Zaimportuj foldery Model i Animations z paczki zombie, a potem ponownie wybierz Bite Back > Assets > Rebuild Imported Animations. Zachowano dotychczasowy ruch.");
             if (!reloadReady && attack == null && walk == null) return;
 
             EnsureFolder(Root);
@@ -48,8 +48,7 @@ namespace BiteBack.Prototype.Editor
             }
             if (settings.walkingSetupVersion < 1)
             {
-                // One-time 0.8.0 -> 0.8.1 migration requested for the visual comparison.
-                // Keep the player's reload preference and later edits intact.
+                // Initialize legacy animation settings; preserve later user choices.
                 settings.zombieAttack = false;
                 settings.walkingSetupVersion = 1;
             }
@@ -69,7 +68,7 @@ namespace BiteBack.Prototype.Editor
             AssetDatabase.SaveAssets();
             Selection.activeObject = settings;
             EditorGUIUtility.PingObject(settings);
-            Debug.Log("Bite Back: animacje 0.8.1 gotowe. Player Reload: " + (playerController != null ? "dostępne" : "brak paczki") +
+            Debug.Log("Bite Back: odświeżono kopie animacji. Player Reload: " + (playerController != null ? "dostępne" : "brak paczki") +
                 "; chód zombie: " + (walkReady ? "dostępny" : "dotychczasowy") +
                 "; atak zombie: " + (settings.zombieAttack ? "klip z paczki" : "poprzedni kodowy") +
                 ". Uruchom ponownie Play Mode. Zombie Walk Reference Speed reguluje tempo kroków, nie prędkość przeciwnika.", settings);
@@ -196,8 +195,7 @@ namespace BiteBack.Prototype.Editor
         }
 
         [MenuItem(MenuPath, true)]
-        public static bool CanConfigure()
-        { return !EditorApplication.isPlayingOrWillChangePlaymode && !BuildPipeline.isBuildingPlayer &&
-            !EditorApplication.isCompiling && !EditorApplication.isUpdating; }
+        public static bool CanRebuild()
+        { return BiteBackEditorMenu.CanEditAssets; }
     }
 }

@@ -5,11 +5,12 @@ namespace BiteBack.Prototype.Editor
 {
     public static class BiteBackBridgeDebug
     {
-        const string MenuPath = "Bite Back/29 Locate Nearest Bridge";
+        const string MenuPath = "Bite Back/Diagnostics/Locate Nearest Bridge";
 
-        [MenuItem(MenuPath)]
+        [MenuItem(MenuPath, false, 30)]
         public static void Locate()
         {
+            if (!CanLocate()) return;
             var root = GameObject.Find("Generated City");
             var world = root == null ? null : root.GetComponent<BiteBackWorld>();
             if (world == null || world.Grid == null)
@@ -38,8 +39,8 @@ namespace BiteBack.Prototype.Editor
             {
                 var config = Resources.Load<BiteBackBridgeSettings>("BiteBackBridgeSettings");
                 Debug.LogWarning(config != null && !config.enabledInGame
-                    ? "Bite Back: mosty są wyłączone. Zatrzymaj Play Mode, otwórz 27 Configure Bridges, włącz Enabled In Game i rozpocznij nową rundę."
-                    : "Bite Back: w obecnie załadowanych dzielnicach nie ma kanału. W wersji 0.7.8 pierwszy most jest w początkowej dzielnicy — rozpocznij nową rundę.");
+                    ? "Bite Back: mosty są wyłączone. Zatrzymaj Play Mode, otwórz Bite Back > Settings > Bridges, włącz Enabled In Game i rozpocznij nową rundę."
+                    : "Bite Back: w obecnie załadowanych dzielnicach nie ma kanału. Położenie kanałów zależy od ziarna mapy; poszukaj dalej i sprawdź ponownie.");
                 return;
             }
             if (!world.ReadyAt(position))

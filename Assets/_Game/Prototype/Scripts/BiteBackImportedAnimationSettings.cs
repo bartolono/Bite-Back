@@ -18,7 +18,7 @@ namespace BiteBack.Prototype
         [Range(.5f, 3f)] public float zombieWalkReferenceSpeed = 1;
         [HideInInspector] public int walkingSetupVersion;
 
-        [Header("Generowane przez Bite Back > 33 Configure Imported Animations")]
+        [Header("Kontrolery animacji — Bite Back > Assets > Rebuild Imported Animations")]
         public RuntimeAnimatorController sourceController;
         public RuntimeAnimatorController playerController;
         public RuntimeAnimatorController zombieController;

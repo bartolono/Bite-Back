@@ -19,7 +19,7 @@ namespace BiteBack.Prototype
             config = Resources.Load<BiteBackControlsSettings>("BiteBackControlsSettings");
             if (config == null)
             {
-                Debug.LogWarning("Bite Back: wgraj Assets z paczki Auto Fire i wybierz 9 Configure Auto Fire And Menu Audio.");
+                Debug.LogWarning("Bite Back: brak BiteBackControlsSettings. Sprawdź kompletność Assets/_Game/Prototype/Resources oraz Bite Back > Settings > Controls and UI Audio.");
                 return;
             }
             source = gameObject.AddComponent<AudioSource>();
